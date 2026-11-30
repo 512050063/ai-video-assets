@@ -192,7 +192,7 @@
     </div>
 
     <!-- 忘记密码 -->
-    <el-dialog v-model="forgotVisible" width="440px" align-center class="login-forgot-dialog">
+    <el-dialog v-model="forgotVisible" width="min(440px, 52vw)" align-center class="login-forgot-dialog">
       <template #header>
         <DialogHeader :icon="QuestionFilled" title="忘记密码" sub="本地部署环境下账号仅存于本机数据库" tone="amber" />
       </template>

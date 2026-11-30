@@ -26,7 +26,7 @@
       />
     </div>
 
-    <el-dialog v-model="previewVisible" width="720px" title="视频预览" align-center>
+    <el-dialog v-model="previewVisible" width="min(720px, 52vw)" title="视频预览" align-center>
       <video v-if="src" class="video-player" :src="src" controls autoplay preload="metadata" />
     </el-dialog>
   </div>

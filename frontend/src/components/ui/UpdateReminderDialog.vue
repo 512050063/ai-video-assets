@@ -1,7 +1,7 @@
 <template>
   <el-dialog
     v-model="visible"
-    width="640px"
+    width="min(640px, 52vw)"
     align-center
     class="adm-dialog-detail reminder-dialog"
     :close-on-click-modal="false"

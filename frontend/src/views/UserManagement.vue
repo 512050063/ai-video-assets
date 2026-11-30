@@ -103,7 +103,7 @@
     </el-card>
 
     <!-- 新建 / 编辑 -->
-    <el-dialog v-model="dialog.visible" width="480px">
+    <el-dialog v-model="dialog.visible" width="min(480px, 52vw)">
       <template #header>
         <DialogHeader :icon="Avatar" :title="dialog.isEdit ? '编辑用户' : '新建用户'" sub="角色权限统一决定可见菜单与可用功能，保存后立即生效" tone="lilac" />
       </template>
@@ -148,7 +148,7 @@
     </el-dialog>
 
     <!-- 重置密码 -->
-    <el-dialog v-model="resetVisible" width="380px">
+    <el-dialog v-model="resetVisible" width="min(380px, 52vw)">
       <template #header>
         <DialogHeader :icon="Lock" title="重置密码" sub="为指定账号设置新的登录密码" tone="amber" />
       </template>

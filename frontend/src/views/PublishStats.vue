@@ -186,7 +186,7 @@
     </el-card>
 
     <!-- 手动导入：隐藏 / 仅自己可见作品无法自动采集，手工录入 -->
-    <el-dialog v-model="manual.visible" width="560px" class="adm-dialog-detail manual-dialog" :close-on-click-modal="false">
+    <el-dialog v-model="manual.visible" width="min(560px, 52vw)" class="adm-dialog-detail manual-dialog" :close-on-click-modal="false">
       <template #header>
         <DialogHeader
           :icon="EditPen"
@@ -247,7 +247,7 @@
     <!-- 录入 / 编辑弹窗 -->
     <el-dialog
       v-model="record.visible"
-      width="480px"
+      width="min(480px, 52vw)"
       :close-on-click-modal="false"
     >
       <template #header>
@@ -314,7 +314,7 @@
     </el-dialog>
 
     <!-- 历史快照弹窗：详情弹窗样式 -->
-    <el-dialog v-model="history.visible" width="720px" class="adm-dialog-detail">
+    <el-dialog v-model="history.visible" width="min(720px, 52vw)" class="adm-dialog-detail">
       <template #header>
         <DialogHeader :icon="Clock" title="数据快照历史" sub="按采集时间倒序展示该视频的全部数据快照" tone="lilac" />
       </template>
@@ -347,14 +347,14 @@
       </div>
     </el-dialog>
 <!-- 视频预览 -->
-  <el-dialog v-model="preview.visible" width="720px" title="视频预览" align-center>
+  <el-dialog v-model="preview.visible" width="min(720px, 52vw)" title="视频预览" align-center>
     <video v-if="preview.row?.video_file" class="preview-player" :src="preview.row.video_file" controls autoplay preload="metadata" />
   </el-dialog>
 
   <!-- 自动采集：按抖音号 / 主页链接抓取作品播放数据 -->
   <el-dialog
     v-model="auto.visible"
-    width="760px"
+    width="min(760px, 52vw)"
     class="adm-dialog-detail"
     :close-on-click-modal="false"
     destroy-on-close
@@ -466,7 +466,7 @@
   </el-dialog>
 
   <!-- 点击表格「未配置」：选择视频创作中待发布的记录作为参考视频 -->
-  <el-dialog v-model="matchDialog.visible" width="640px" class="adm-dialog-detail match-dialog" :close-on-click-modal="false">
+  <el-dialog v-model="matchDialog.visible" width="min(640px, 52vw)" class="adm-dialog-detail match-dialog" :close-on-click-modal="false">
     <template #header>
       <DialogHeader
         :icon="Connection"

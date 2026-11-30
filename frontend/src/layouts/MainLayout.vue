@@ -129,7 +129,7 @@
     </div>
 
     <!-- 个人资料：头像、昵称、联系方式统一在此维护 -->
-    <el-dialog v-model="profileVisible" width="480px" :close-on-click-modal="false">
+    <el-dialog v-model="profileVisible" width="min(480px, 52vw)" :close-on-click-modal="false">
       <template #header>
         <DialogHeader :icon="User" title="个人资料" sub="维护头像与联系方式，保存后立即生效" />
       </template>
@@ -163,7 +163,7 @@
     </el-dialog>
 
     <!-- 修改密码 -->
-    <el-dialog v-model="passwordVisible" width="420px" :close-on-click-modal="false">
+    <el-dialog v-model="passwordVisible" width="min(420px, 52vw)" :close-on-click-modal="false">
       <template #header>
         <DialogHeader :icon="Lock" title="修改密码" sub="新密码至少 6 位，修改后需重新登录" tone="amber" />
       </template>
@@ -185,7 +185,7 @@
     </el-dialog>
 
     <!-- 使用帮助 -->
-    <el-dialog v-model="helpVisible" width="560px">
+    <el-dialog v-model="helpVisible" width="min(560px, 52vw)">
       <template #header>
         <DialogHeader :icon="QuestionFilled" title="使用帮助" sub="三步创作流程与快捷说明" tone="lilac" />
       </template>

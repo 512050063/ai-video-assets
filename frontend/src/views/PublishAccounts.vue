@@ -259,7 +259,7 @@
     </el-card>
 
     <!-- 手动添加账号 -->
-    <el-dialog v-model="manualVisible" title="手动添加账号" width="480px" class="edit-dialog" destroy-on-close>
+    <el-dialog v-model="manualVisible" title="手动添加账号" width="min(480px, 52vw)" class="edit-dialog" destroy-on-close>
       <div class="manual-form">
         <el-form label-width="92px">
           <el-form-item label="账号名称" required>
@@ -290,7 +290,7 @@
     </el-dialog>
 
     <!-- 历史快照：每次更新后的作品数 / 获赞 / 粉丝等指标 -->
-    <el-dialog v-model="snapshotVisible" title="历史快照" width="760px" class="edit-dialog snapshot-dialog" destroy-on-close>
+    <el-dialog v-model="snapshotVisible" title="历史快照" width="min(760px, 52vw)" class="edit-dialog snapshot-dialog" destroy-on-close>
       <div class="snapshot-sub">账号「{{ snapshotAccount?.name || '' }}」每次更新后的资料数据；发布数据作品的播放数据不写入这里</div>
       <el-table
         :data="snapshots"
@@ -334,7 +334,7 @@
     </el-dialog>
 
     <!-- 视频扫码添加：摄像头识别二维码 → 解析视频作者建号 -->
-    <el-dialog v-model="scanVisible" title="视频扫码添加" width="560px" class="edit-dialog" destroy-on-close @closed="stopScan">
+    <el-dialog v-model="scanVisible" title="视频扫码添加" width="min(560px, 52vw)" class="edit-dialog" destroy-on-close @closed="stopScan">
       <div class="scan-body">
         <div class="scan-tip">用摄像头对准抖音视频二维码，或手动粘贴视频链接；识别后自动解析作者并建号。</div>
         <div class="scan-video-wrap">
@@ -367,7 +367,7 @@
     <el-dialog
       v-model="qrVisible"
       title="抖音扫码登录"
-      width="430px"
+      width="min(430px, 52vw)"
       class="edit-dialog"
       :close-on-click-modal="false"
       destroy-on-close

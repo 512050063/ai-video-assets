@@ -257,7 +257,7 @@
     <!-- 收集 / 编辑弹窗 -->
     <el-dialog
       v-model="dialog.visible"
-      width="640px"
+      width="min(640px, 52vw)"
       :close-on-click-modal="false"
     >
       <template #header>
@@ -368,7 +368,7 @@
     </el-dialog>
 
     <!-- 评论弹窗：多人可发表意见 -->
-    <el-dialog v-model="comment.visible" width="560px" :close-on-click-modal="false">
+    <el-dialog v-model="comment.visible" width="min(560px, 52vw)" :close-on-click-modal="false">
       <template #header>
         <DialogHeader
           :icon="ChatLineRound"
@@ -425,7 +425,7 @@
     </el-dialog>
 
     <!-- 创作计划弹窗：设置紧急程度 / 创作人 / 制作时间，保存后进入已排期 -->
-    <el-dialog v-model="plan.visible" width="520px" :close-on-click-modal="false">
+    <el-dialog v-model="plan.visible" width="min(520px, 52vw)" :close-on-click-modal="false">
       <template #header>
         <DialogHeader
           :icon="Calendar"

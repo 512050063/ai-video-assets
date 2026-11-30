@@ -203,7 +203,7 @@
     <!-- 新建弹窗：无参考视频，手动创建创作记录 -->
     <el-dialog
       v-model="create.visible"
-      width="640px"
+      width="min(640px, 52vw)"
       class="adm-dialog-detail edit-dialog"
       :close-on-click-modal="false"
       destroy-on-close
@@ -280,7 +280,7 @@
     <!-- 编辑弹窗：直接编辑制作字段，无需跳转详情页 -->
     <el-dialog
       v-model="edit.visible"
-      width="640px"
+      width="min(640px, 52vw)"
       class="adm-dialog-detail edit-dialog"
       :close-on-click-modal="false"
       destroy-on-close
@@ -395,7 +395,7 @@
     <el-dialog
       v-model="assetPicker.visible"
       title="选择人物模型"
-      width="760px"
+      width="min(760px, 52vw)"
       class="adm-dialog-detail model-picker-dialog"
       append-to-body
       :close-on-click-modal="false"
@@ -441,7 +441,7 @@
     <el-dialog
       v-model="statusChoice.visible"
       title="待发布视频处理"
-      width="520px"
+      width="min(520px, 52vw)"
       class="adm-dialog-detail status-choice-dialog"
       :close-on-click-modal="false"
       append-to-body
@@ -488,7 +488,7 @@
     <el-dialog
       v-model="completeDialog.visible"
       title="确认完成制作"
-      width="420px"
+      width="min(420px, 52vw)"
       :close-on-click-modal="false"
       append-to-body
       class="complete-dialog"

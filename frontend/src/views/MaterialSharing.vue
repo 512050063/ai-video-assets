@@ -212,7 +212,7 @@
     />
 
     <!-- 素材库编辑弹窗 -->
-    <el-dialog v-model="libDialog.visible" width="420px" :close-on-click-modal="false">
+    <el-dialog v-model="libDialog.visible" width="min(420px, 52vw)" :close-on-click-modal="false">
       <template #header>
         <DialogHeader
           :icon="FolderOpened"
@@ -243,7 +243,7 @@
     </el-dialog>
 
     <!-- 移动到其它素材库 -->
-    <el-dialog v-model="moveDialog.visible" width="400px" :close-on-click-modal="false">
+    <el-dialog v-model="moveDialog.visible" width="min(400px, 52vw)" :close-on-click-modal="false">
       <template #header>
         <DialogHeader
           :icon="Sort"

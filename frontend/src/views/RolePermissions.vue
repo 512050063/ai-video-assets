@@ -77,7 +77,7 @@
     </el-card>
 
     <!-- 权限配置弹窗 -->
-    <el-dialog v-model="dialog.visible" width="760px" :close-on-click-modal="false">
+    <el-dialog v-model="dialog.visible" width="min(760px, 52vw)" :close-on-click-modal="false">
       <template #header>
         <DialogHeader
           :icon="Lock"
