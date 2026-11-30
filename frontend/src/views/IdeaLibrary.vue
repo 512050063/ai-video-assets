@@ -309,37 +309,37 @@
         </el-form-item>
 
         <!-- 视频名称 / 封面 / 作者 / 标签 / 视频信息 / 视频数据均由抖音链接解析获取，只读展示 -->
-        <div class="idea-auto-head">
-          <span class="adm-section-title">自动获取数据</span>
-          <span class="idea-auto-hint">由抖音链接解析生成，不可编辑</span>
-        </div>
-        <div class="idea-auto-card">
-          <img v-if="dialog.form.cover" :src="dialog.form.cover" class="idea-auto-cover" alt="封面" />
-          <span v-else class="idea-auto-cover is-empty">无封面</span>
-          <div class="idea-auto-main">
-            <div class="idea-auto-title">{{ dialog.form.title || '未获取到视频名称' }}</div>
-            <div class="idea-auto-tags">
-              <TagCell :tags="dialog.form.tags || []" :max-lines="2" />
-            </div>
-            <div class="idea-auto-meta">
-              <span class="idea-auto-author">@{{ dialog.form.author || '未获取作者' }}</span>
-              <span><el-icon><Calendar /></el-icon>{{ dialog.form.published_at || '未获取发布时间' }}</span>
-              <span>
-                <SocialIcon name="duration" :size="12" />
-                {{ dialog.form.duration != null ? Number(dialog.form.duration).toFixed(1) + ' 秒' : '未获取时长' }}
-              </span>
-            </div>
-            <div class="idea-auto-stats">
-              <span class="is-like"><SocialIcon name="heart" :size="13" />{{ formatCount(dialog.form.like_count) }}</span>
-              <span class="is-comment"><SocialIcon name="comment" :size="13" />{{ formatCount(dialog.form.comment_count) }}</span>
-              <span class="is-collect"><SocialIcon name="star" :size="13" />{{ formatCount(dialog.form.collect_count) }}</span>
-              <span class="is-share"><SocialIcon name="share" :size="13" />{{ formatCount(dialog.form.share_count) }}</span>
+        <div class="idea-auto-block">
+          <div class="idea-auto-head">
+            <span class="adm-section-title">自动获取数据</span>
+            <span class="idea-auto-hint">由抖音链接解析生成，不可编辑</span>
+          </div>
+          <div class="idea-auto-card">
+            <img v-if="dialog.form.cover" :src="dialog.form.cover" class="idea-auto-cover" alt="封面" />
+            <span v-else class="idea-auto-cover is-empty">无封面</span>
+            <div class="idea-auto-main">
+              <div class="idea-auto-title">{{ dialog.form.title || '视频名称' }}</div>
+              <div class="idea-auto-tags">
+                <TagCell v-if="(dialog.form.tags || []).length" :tags="dialog.form.tags || []" :max-lines="1" />
+                <span v-else class="adm-tag-chip">#话题标签</span>
+              </div>
+              <div class="idea-auto-meta">
+                <span class="idea-auto-author">@{{ dialog.form.author || '作者' }}</span>
+                <span><el-icon><Calendar /></el-icon>{{ dialog.form.published_at || '发布时间' }}</span>
+                <span>
+                  <SocialIcon name="duration" :size="12" />
+                  {{ dialog.form.duration != null ? Number(dialog.form.duration).toFixed(1) + ' 秒' : '视频时长' }}
+                </span>
+              </div>
+              <div class="idea-auto-stats">
+                <span class="is-like"><SocialIcon name="heart" :size="13" />{{ formatCount(dialog.form.like_count) }}</span>
+                <span class="is-comment"><SocialIcon name="comment" :size="13" />{{ formatCount(dialog.form.comment_count) }}</span>
+                <span class="is-collect"><SocialIcon name="star" :size="13" />{{ formatCount(dialog.form.collect_count) }}</span>
+                <span class="is-share"><SocialIcon name="share" :size="13" />{{ formatCount(dialog.form.share_count) }}</span>
+              </div>
             </div>
           </div>
         </div>
-        <el-form-item label="备注">
-          <el-input v-model="dialog.form.remark" type="textarea" :rows="2" placeholder="创意亮点、参考理由等" />
-        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialog.visible = false">取消</el-button>
@@ -1503,11 +1503,13 @@ watch(() => route.query.keyword, (kw) => {
 .cover-edit { display: flex; align-items: center; gap: 12px; }
 .cover-tip { font-size: clamp(10px, 0.75vw, 12px); color: var(--adm-text-placeholder); line-height: 1.5; }
 
-/* 自动获取数据：解析回填后只读展示，不再给每个字段渲染输入框 */
+/* 自动获取数据：与上方输入框左对齐，解析回填后只读展示 */
+.idea-auto-block { margin-left: 88px; min-width: 0; }
 .idea-auto-head { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; }
 .idea-auto-hint { font-size: var(--fs-xs); color: var(--el-text-color-secondary); }
 .idea-auto-card {
   display: flex;
+  align-items: stretch;
   gap: 12px;
   padding: 12px;
   margin-bottom: 16px;
@@ -1515,9 +1517,12 @@ watch(() => route.query.keyword, (kw) => {
   border-radius: 10px;
   background: var(--el-fill-color-blank);
 }
+/* 封面与右侧四行信息等高 */
 .idea-auto-cover {
   width: 76px;
-  height: 76px;
+  min-height: 102px;
+  height: auto;
+  align-self: stretch;
   border-radius: 8px;
   object-fit: cover;
   flex-shrink: 0;
@@ -1529,7 +1534,7 @@ watch(() => route.query.keyword, (kw) => {
   font-size: var(--fs-xs);
   color: var(--el-text-color-placeholder);
 }
-.idea-auto-main { min-width: 0; flex: 1; }
+.idea-auto-main { min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
 .idea-auto-title {
   font-size: var(--fs-base);
   font-weight: 600;
@@ -1539,7 +1544,7 @@ watch(() => route.query.keyword, (kw) => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.idea-auto-tags { margin-top: 5px; min-width: 0; }
+.idea-auto-tags { margin-top: 5px; min-width: 0; display: flex; align-items: center; }
 .idea-auto-meta {
   display: flex;
   align-items: center;

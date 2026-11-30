@@ -206,9 +206,14 @@
           </div>
           <div class="rec-head-meta">
             <span class="rec-meta-author" :title="detailAccountName(record.row)">@{{ detailAccountName(record.row) }}</span>
-            <span class="rec-meta-type" :class="{ 'is-empty': !record.form.video_type }">
-              {{ record.form.video_type || '未设置类型' }}
-            </span>
+            <OptionBadge
+              v-if="detailVideoType(record.row)"
+              :name="detailVideoType(record.row)"
+              :color="settings.option('category', detailVideoType(record.row)).color"
+              display="solid"
+              class="rec-meta-type"
+            />
+            <span v-else class="rec-meta-type is-empty">未设置类型</span>
             <span class="pub-status-tag" :class="record.row?.data_status === '隐藏' ? 'is-hidden' : 'is-normal'">
               <i class="pub-status-dot" />{{ record.row?.data_status === '隐藏' ? '隐藏' : '正常' }}
             </span>
@@ -678,6 +683,11 @@ function accountLabel(a) {
 // 详情弹窗第三行展示发布账号名称，不再展示创作者（归属人）
 function detailAccountName(row) {
   return row?.publish_account_name || row?.account || '未配置账号'
+}
+
+// 类型即视频类型（配置中的类别，如颜值 / 舞蹈）；旧的手工 video_type 作为兼容回落
+function detailVideoType(row) {
+  return row?.category_name || record.form.video_type || ''
 }
 
 async function load(isRetry = false) {
@@ -1407,13 +1417,18 @@ onMounted(async () => {
   white-space: nowrap;
 }
 .rec-meta-type {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+/* 未设置类型：保留浅灰胶囊，与有值时的彩色分类标签区分 */
+.rec-meta-type.is-empty {
+  display: inline-flex;
   padding: 2px 7px;
   border-radius: 5px;
   background: var(--el-fill-color-light);
-  color: var(--el-text-color-regular);
-  white-space: nowrap;
+  color: var(--el-text-color-placeholder);
 }
-.rec-meta-type.is-empty { color: var(--el-text-color-placeholder); }
 .rec-head-meta .pub-status-tag {
   width: auto;
   min-width: 76px;

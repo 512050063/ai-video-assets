@@ -244,30 +244,30 @@
           <section class="adm-drawer-section">
             <h4 class="adm-drawer-section-title"><span class="adm-drawer-bar is-mint" />制作信息</h4>
             <el-form-item label="人物模型" required>
-              <el-select
-                v-model="create.form.characterIds"
-                multiple
-                filterable
-                clearable
-                style="width: 100%"
-                placeholder="选择人物模型（可多选）"
-              >
-                <el-option v-for="a in characterOptions" :key="a.id" :label="a.name" :value="a.id">
-                  <span class="create-char-option">
-                    <img :src="characterCover(a)" class="create-char-thumb" alt="" />
-                    <span>{{ a.name }}</span>
-                  </span>
-                </el-option>
-                <template #label="{ value, label }">
-                  <span class="create-char-option">
-                    <img :src="characterCover(characterById(value))" class="create-char-thumb" alt="" />
-                    <span>{{ label }}</span>
-                  </span>
-                </template>
-              </el-select>
+              <div class="model-selected-list">
+                <div v-for="a in selectedCreateCharacters" :key="a.id" class="model-selected-item" :title="a.name">
+                  <el-image :src="characterCover(a)" fit="cover" class="model-selected-cover">
+                    <template #error><img src="/placeholder.svg" class="model-selected-cover" alt="" /></template>
+                  </el-image>
+                  <span class="model-selected-name">{{ a.name }}</span>
+                  <button type="button" class="model-remove" title="删除该人物模型" @click="removeCreateCharacter(a.id)">×</button>
+                </div>
+                <button type="button" class="model-add" @click="openAssetPicker('create')">
+                  <el-icon><Plus /></el-icon>选择人物模型
+                </button>
+              </div>
             </el-form-item>
             <el-form-item label="创作平台" required>
               <el-select v-model="create.form.platform" placeholder="选择平台" clearable filterable style="width: 100%">
+                <template v-if="create.form.platform" #prefix>
+                  <OptionBadge
+                    :name="create.form.platform"
+                    :color="settings.option('platform', create.form.platform).color"
+                    :image="settings.option('platform', create.form.platform).image"
+                    display="icon"
+                    :size="16"
+                  />
+                </template>
                 <el-option v-for="p in settings.platformOptions" :key="p.name" :label="p.name" :value="p.name">
                   <OptionBadge :name="p.name" :color="p.color" :image="p.image" :display="p.display" />
                 </el-option>
@@ -366,7 +366,7 @@
                   <span class="model-selected-name">{{ a.name }}</span>
                   <button type="button" class="model-remove" title="删除该人物模型" @click="removeEditCharacter(a.id)">×</button>
                 </div>
-                <button type="button" class="model-add" @click="openAssetPicker">
+                <button type="button" class="model-add" @click="openAssetPicker('edit')">
                   <el-icon><Plus /></el-icon>选择人物模型
                 </button>
               </div>
@@ -684,10 +684,6 @@ function categoryOptionByName(name) {
   return settings.categoryOptions.find((x) => x.name === name) || {}
 }
 
-function characterById(id) {
-  return characterOptions.value.find((x) => x.id === id) || {}
-}
-
 // 区分「由参考视频创建」与「新增创作（无参考视频）」
 function hasReferenceVideo(row) {
   return !!(row.idea_id || row.douyin_url)
@@ -768,11 +764,16 @@ function characterCover(asset) {
 const selectedEditCharacters = computed(() =>
   characterOptions.value.filter((a) => edit.form.characterIds.includes(a.id))
 )
+const selectedCreateCharacters = computed(() =>
+  characterOptions.value.filter((a) => create.form.characterIds.includes(a.id))
+)
 
-const assetPicker = reactive({ visible: false, selected: [] })
+// 同一个选择器同时服务新增与编辑弹窗；target 决定确定后写回哪个表单
+const assetPicker = reactive({ visible: false, target: 'edit', selected: [] })
 
-function openAssetPicker() {
-  assetPicker.selected = [...edit.form.characterIds]
+function openAssetPicker(target = 'edit') {
+  assetPicker.target = target
+  assetPicker.selected = [...(target === 'create' ? create.form.characterIds : edit.form.characterIds)]
   assetPicker.visible = true
 }
 
@@ -783,12 +784,17 @@ function toggleAssetPicker(id) {
 }
 
 function confirmAssetPicker() {
-  edit.form.characterIds = [...assetPicker.selected]
+  const form = assetPicker.target === 'create' ? create.form : edit.form
+  form.characterIds = [...assetPicker.selected]
   assetPicker.visible = false
 }
 
 function removeEditCharacter(id) {
   edit.form.characterIds = edit.form.characterIds.filter((x) => x !== id)
+}
+
+function removeCreateCharacter(id) {
+  create.form.characterIds = create.form.characterIds.filter((x) => x !== id)
 }
 
 // 视频创作：只有归属人或管理员可编辑/删除；他人按钮显示但禁用
@@ -1217,20 +1223,4 @@ onMounted(async () => {
 .ref-title-link { text-decoration: none; cursor: pointer; }
 .ref-title-link:hover { text-decoration: underline; color: var(--el-color-primary); }
 .prompt-textarea { width: 100%; }
-/* 新增创作弹窗：类别 / 人物模型下拉，选项与已选标签统一「图标 + 文字」 */
-.create-char-option {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: 100%;
-}
-.create-char-thumb {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-  border-radius: 4px;
-  object-fit: cover;
-  background: var(--el-fill-color-light);
-}
 </style>
