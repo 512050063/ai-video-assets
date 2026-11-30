@@ -703,6 +703,10 @@ class ProductionDetailOut(ProductionOut):
     owner_id: Optional[int] = None
     owner_name: Optional[str] = None
     is_owner: bool = False
+    # 删除前置校验：与列表接口保持一致，详情接口也要能写入守卫结果
+    # （历史 Bug：详情 schema 缺字段导致 _apply_delete_guard 赋值时 500，编辑弹窗加载失败）
+    can_delete: bool = True
+    delete_blocked_reason: str = ""
 
 
 class ProductionListItem(ProductionOut):

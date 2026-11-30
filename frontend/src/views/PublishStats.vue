@@ -262,36 +262,26 @@
       </template>
 
       <template v-if="record.mode === 'view'">
+        <!-- 作品信息：与其他弹窗一致的三行结构（标题 / 标签 / 创作者·类型·状态·时间） -->
         <div class="rec-head">
           <img v-if="record.row?.cover" :src="record.row.cover" class="rec-cover" alt="" />
+          <img v-else src="/placeholder.svg" class="rec-cover is-empty" alt="" />
           <div class="rec-head-main">
             <div class="rec-head-title">{{ record.row?.title || '未命名作品' }}</div>
+            <!-- 第二行：话题标签，单行溢出显示 +N，悬浮查看全部 -->
+            <div class="rec-head-tags">
+              <TagCell :tags="record.form.tags || []" :max-lines="1" />
+            </div>
+            <!-- 第三行：@创作者 + 视频类型 + 状态标签 + 发布时间 -->
             <div class="rec-head-meta">
-              <span>{{ record.row?.account || '未分配账号' }}</span>
-              <span class="rec-sep">·</span>
-              <span>{{ record.row?.data_status || '正常' }}</span>
-              <span class="rec-sep">·</span>
-              <span>{{ formatDateTime(record.row?.recorded_at) || '暂无采集时间' }}</span>
-            </div>
-          </div>
-        </div>
-        <div class="rec-section-title"><span class="rec-title-mark" />作品信息 <span class="rec-hint">发布视频自身，不涉及参考视频</span></div>
-        <div class="rec-info-grid">
-          <div class="rec-cell">
-            <div class="rec-label">视频类型</div>
-            <div class="rec-value" :class="{ 'is-empty': !record.form.video_type }">{{ record.form.video_type || '—' }}</div>
-          </div>
-          <div class="rec-cell">
-            <div class="rec-label">视频时长</div>
-            <div class="rec-value" :class="{ 'is-empty': record.form.duration == null }">
-              {{ record.form.duration == null ? '—' : Number(record.form.duration).toFixed(1) + ' 秒' }}
-            </div>
-          </div>
-          <div class="rec-cell rec-cell--wide">
-            <div class="rec-label">话题标签</div>
-            <div class="rec-tags">
-              <span v-for="(t, i) in (record.form.tags || [])" :key="i" class="rec-tag">#{{ t }}</span>
-              <span v-if="!(record.form.tags || []).length" class="rec-value is-empty">—</span>
+              <span class="rec-meta-author">@{{ record.row?.owner_name || '未配置' }}</span>
+              <span class="rec-meta-type" :class="{ 'is-empty': !record.form.video_type }">
+                {{ record.form.video_type || '未设置类型' }}
+              </span>
+              <span class="pub-status-tag" :class="record.row?.data_status === '隐藏' ? 'is-hidden' : 'is-normal'">
+                <i class="pub-status-dot" />{{ record.row?.data_status === '隐藏' ? '隐藏' : '正常' }}
+              </span>
+              <span class="rec-meta-time">{{ formatDateTime(record.row?.published_at, '暂无发布时间') }}</span>
             </div>
           </div>
         </div>
@@ -299,7 +289,9 @@
         <div class="rec-grid">
           <div v-for="f in BASE_FIELDS" :key="f.key" class="rec-cell">
             <div class="rec-label">{{ f.label }}</div>
-            <div class="rec-value rec-value--num">{{ formatCount(record.form[f.key]) }}</div>
+            <div class="rec-value rec-value--num">
+              {{ f.key === 'duration' ? formatDuration(record.form.duration) : formatCount(record.form[f.key]) }}
+            </div>
           </div>
         </div>
         <div class="rec-section-title"><span class="rec-title-mark" />补充指标 <span class="rec-hint">手工填写</span></div>
@@ -322,14 +314,6 @@
                 <el-input v-model="record.form.video_type" placeholder="如：口播 / 剧情 / 混剪" maxlength="50" />
               </el-form-item>
             </el-col>
-            <el-col :span="12">
-              <el-form-item label="视频时长">
-                <div class="rec-input-unit">
-                  <el-input-number v-model="record.form.duration" :min="0" :precision="2" :controls="false" style="width: 100%" />
-                  <span class="rec-unit">秒</span>
-                </div>
-              </el-form-item>
-            </el-col>
             <el-col :span="24">
               <el-form-item label="话题标签">
                 <el-input v-model="record.tagsText" placeholder="多个标签用逗号分隔，如：穿搭,日常" />
@@ -340,7 +324,16 @@
           <el-row :gutter="12">
             <el-col v-for="f in BASE_FIELDS" :key="f.key" :span="12">
               <el-form-item :label="f.label">
-                <el-input-number v-model="record.form[f.key]" :min="0" :controls="false" style="width: 100%" />
+                <div class="rec-input-unit">
+                  <el-input-number
+                    v-model="record.form[f.key]"
+                    :min="0"
+                    :precision="f.key === 'duration' ? 2 : 0"
+                    :controls="false"
+                    style="width: 100%"
+                  />
+                  <span v-if="f.key === 'duration'" class="rec-unit">秒</span>
+                </div>
               </el-form-item>
             </el-col>
           </el-row>
@@ -689,7 +682,8 @@ const BASE_FIELDS = [
   { key: 'likes', label: '点赞量' },
   { key: 'comments', label: '评论量' },
   { key: 'collects', label: '收藏量' },
-  { key: 'shares', label: '转发量' }
+  { key: 'shares', label: '转发量' },
+  { key: 'duration', label: '视频时长' }
 ]
 const MANUAL_FIELDS = [
   { key: 'completion_rate', label: '完播率', unit: '%' },
@@ -1031,6 +1025,11 @@ function formatCount(n) {
   if (v >= 100000000) return (v / 100000000).toFixed(1).replace(/\.0$/, '') + ' 亿'
   if (v >= 10000) return (v / 10000).toFixed(1).replace(/\.0$/, '') + ' 万'
   return String(v)
+}
+
+// 时长保留一位小数，空值显示占位符（详情弹窗「视频时长」位于转发量之后）
+function formatDuration(n) {
+  return n == null || n === '' ? '—' : Number(n).toFixed(1) + ' 秒'
 }
 
 // 点击视频名称跳转到抖音播放；优先用回链，采集作品按作品 ID 拼官方播放地址
@@ -1585,42 +1584,71 @@ onMounted(async () => {
   color: var(--adm-text-placeholder);
 }
 
-/* 作品数据详情弹窗：两态布局 */
+/* 作品数据详情弹窗：作品信息三行（标题 / 标签 / 创作者·类型·状态·时间） */
 .rec-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
   padding-bottom: 14px;
   margin-bottom: 14px;
   border-bottom: 0.5px solid var(--el-border-color-lighter);
 }
 .rec-cover {
-  width: 54px;
-  height: 54px;
+  width: 64px;
+  height: 64px;
   border-radius: 10px;
   object-fit: cover;
   flex-shrink: 0;
   background: var(--el-fill-color-light);
 }
+.rec-cover.is-empty { opacity: 0.6; }
 .rec-head-main { min-width: 0; flex: 1; }
 .rec-head-title {
   font-size: var(--fs-base);
   font-weight: 600;
   color: var(--el-text-color-primary);
+  line-height: 1.4;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 第二行：话题标签单行显示，溢出由 TagCell 折叠为 +N 并悬浮展示 */
+.rec-head-tags { margin-top: 6px; min-width: 0; }
+/* 第三行：创作者 / 类型 / 状态 / 发布时间，字段样式彼此区分 */
 .rec-head-meta {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 4px;
+  gap: 8px;
+  margin-top: 6px;
   font-size: var(--fs-xs);
   color: var(--el-text-color-secondary);
   flex-wrap: wrap;
+  min-width: 0;
 }
-.rec-sep { color: var(--el-text-color-placeholder); }
+.rec-meta-author {
+  max-width: 140px;
+  font-weight: 600;
+  color: var(--adm-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rec-meta-type {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-regular);
+  white-space: nowrap;
+}
+.rec-meta-type.is-empty { color: var(--el-text-color-placeholder); }
+.rec-head-meta .pub-status-tag {
+  width: auto;
+  min-width: 76px;
+  height: 20px;
+  padding: 0 7px;
+  font-size: var(--fs-xs);
+}
+.rec-meta-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .record-dialog :deep(.el-dialog__body) { padding: 18px 20px 8px; }
 .rec-section-title {
   display: flex;
@@ -1648,8 +1676,7 @@ onMounted(async () => {
   border-radius: 4px;
   padding: 2px 7px;
 }
-.rec-grid,
-.rec-info-grid {
+.rec-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
@@ -1662,7 +1689,6 @@ onMounted(async () => {
   background: var(--el-fill-color-blank);
   min-width: 0;
 }
-.rec-cell--wide { grid-column: 1 / -1; }
 /* 标签用浅色胶囊 + 小字，值用大号粗体，一眼区分字段名与内容 */
 .rec-label {
   display: inline-flex;
@@ -1687,32 +1713,10 @@ onMounted(async () => {
 }
 .rec-value--num { letter-spacing: 0.01em; }
 .rec-value.is-empty { color: var(--el-text-color-placeholder); font-weight: 500; }
-.rec-tags {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  min-height: 22px;
-}
-.rec-tag {
-  display: inline-flex;
-  align-items: center;
-  max-width: 100%;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .rec-input-unit { display: flex; align-items: center; gap: 6px; }
 .rec-unit { flex-shrink: 0; font-size: var(--fs-xs); color: var(--el-text-color-secondary); }
 @media (max-width: 1024px) {
-  .rec-grid,
-  .rec-info-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* 详情弹窗内表格贴边，通栏显示；表格自身承担横向滚动，避免滚动条冒到弹窗 body */
