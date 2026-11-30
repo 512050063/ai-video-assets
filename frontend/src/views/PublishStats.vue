@@ -245,6 +245,7 @@
           <div v-else class="rec-input-unit">
             <el-input-number
               v-model="record.form[f.key]"
+              size="small"
               :min="0"
               :max="f.unit === '%' ? 100 : 999"
               :precision="2"
@@ -1442,12 +1443,12 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: var(--fs-base);
+  font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--el-text-color-primary);
-  margin: 16px 0 10px;
+  margin: 10px 0 8px;
 }
-.rec-section-title:first-child { margin-top: 4px; }
+.rec-section-title:first-child { margin-top: 2px; }
 .rec-title-mark {
   display: inline-block;
   width: 3px;
@@ -1464,35 +1465,42 @@ onMounted(async () => {
   border-radius: 4px;
   padding: 2px 7px;
 }
+/* 紧凑单行卡片：字段名与数值同一行，整体高度与上方文字信息区协调 */
 .rec-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 18px;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 .rec-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 6px 9px;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 10px;
-  padding: 11px 12px;
+  border-radius: 8px;
   background: var(--el-fill-color-blank);
   min-width: 0;
 }
-/* 标签用浅色胶囊 + 小字，值用大号粗体，一眼区分字段名与内容 */
+/* 标签用浅色胶囊 + 小字，数值用中等字号粗体，一眼区分字段名与内容 */
 .rec-label {
   display: inline-flex;
   align-items: center;
-  padding: 2px 7px;
+  flex-shrink: 0;
+  padding: 2px 6px;
   border-radius: 5px;
   background: var(--el-fill-color-light);
   color: var(--el-text-color-secondary);
   font-size: var(--fs-xs);
   letter-spacing: 0.02em;
-  margin-bottom: 8px;
 }
 .rec-value {
-  font-size: calc(var(--fs-md) + 2px);
+  font-size: calc(var(--fs-sm) + 1px);
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.2;
   color: var(--el-text-color-primary);
   font-variant-numeric: tabular-nums;
   overflow: hidden;
@@ -1501,7 +1509,8 @@ onMounted(async () => {
 }
 .rec-value--num { letter-spacing: 0.01em; }
 .rec-value.is-empty { color: var(--el-text-color-placeholder); font-weight: 500; }
-.rec-input-unit { display: flex; align-items: center; gap: 6px; }
+.rec-input-unit { display: flex; align-items: center; justify-content: flex-end; gap: 5px; flex: 1; min-width: 0; }
+.rec-input-unit :deep(.el-input__wrapper) { padding: 0 6px; }
 .rec-unit { flex-shrink: 0; font-size: var(--fs-xs); color: var(--el-text-color-secondary); }
 @media (max-width: 1024px) {
   .rec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

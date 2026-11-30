@@ -953,12 +953,14 @@ html.dark .adm-tag-chip.is-more {
     margin: 24px auto !important;
   }
 }
-/* 发布数据详情弹窗：与其他弹窗一致水平垂直居中；弹窗已限高 calc(100vh - 48px)，
-   居中后上下各留 24px，不会像默认 15vh 偏移那样在 1080p 下顶出视口 */
+/* 发布数据详情弹窗：与其他弹窗一致水平垂直居中；固定高度，查看/编辑切换时
+   内容区内部消化差异，窗口高度与位置不再被表单撑开 */
 .record-dialog.el-dialog {
   top: 50% !important;
   margin: 0 auto !important;
   transform: translateY(-50%);
+  height: min(580px, calc(100vh - 48px));
+  max-height: calc(100vh - 48px);
 }
 
 /* 弹窗头部：图标徽章 + 标题/副标题 */
