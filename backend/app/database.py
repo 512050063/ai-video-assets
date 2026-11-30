@@ -294,6 +294,12 @@ def run_migrations():
         # 操作日志：新增人类可读描述字段
         _add_column(conn, "operation_logs", "summary", "VARCHAR(300) DEFAULT ''")
 
+        # 发布作品信息：视频类型（手工）/ 话题标签与时长（发布视频自身，不取参考视频）
+        _add_column(conn, "publish_stats", "video_type", "VARCHAR(50)")
+        _add_column(conn, "douyin_imports", "video_type", "VARCHAR(50)")
+        _add_column(conn, "publish_stats", "tags", "JSON DEFAULT '[]'")
+        _add_column(conn, "publish_stats", "duration", "FLOAT")
+
         # 抖音采集作品直接显示在发布数据表：记录状态字段与话题标签
         _add_column(conn, "douyin_imports", "data_status", "VARCHAR(20) DEFAULT '正常'")
         _add_column(conn, "douyin_imports", "tags", "JSON DEFAULT '[]'")

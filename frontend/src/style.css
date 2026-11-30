@@ -953,6 +953,11 @@ html.dark .adm-tag-chip.is-more {
     margin: 24px auto !important;
   }
 }
+/* 发布数据详情弹窗内容较多：统一顶部对齐，避免 1080p 下 15vh 偏移导致底部出界 */
+.record-dialog.el-dialog {
+  top: 0;
+  margin: 24px auto !important;
+}
 
 /* 弹窗头部：图标徽章 + 标题/副标题 */
 .el-dialog__header {

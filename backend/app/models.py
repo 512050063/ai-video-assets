@@ -470,6 +470,9 @@ class PublishStat(Base):
     avg_play_duration = Column(Float, nullable=True)  # 平均播放时长 秒（手工补充）
     recommend_ratio = Column(Float, nullable=True)  # 推荐页占比 %（手工补充）
     local_ratio = Column(Float, nullable=True)  # 同城页占比 %（手工补充）
+    video_type = Column(String(50), nullable=True)  # 视频类型（手工补充，如口播 / 剧情）
+    tags = Column(JSON, default=list)  # 已发布视频自身话题标签（采集或手工修正）
+    duration = Column(Float, nullable=True)  # 已发布视频自身时长（秒）
     account = Column(String(100), default="")  # 发布账号（配置中心维护，快照时记录名称）
     source = Column(String(20), default="manual")  # manual 手工录入 / auto 自动采集
     video_id = Column(String(80), default="", index=True)  # 抖音作品唯一 ID，采集写入去重依据
@@ -500,6 +503,7 @@ class DouyinImport(Base):
     avg_play_duration = Column(Float, nullable=True)  # 平均播放时长 秒（手工补充）
     recommend_ratio = Column(Float, nullable=True)  # 推荐页占比 %（手工补充）
     local_ratio = Column(Float, nullable=True)  # 同城页占比 %（手工补充）
+    video_type = Column(String(50), nullable=True)  # 视频类型（手工补充，如口播 / 剧情）
     create_time = Column(Integer, nullable=True)  # 作品发布时间（秒级时间戳）
     duration = Column(Float, nullable=True)  # 作品时长（秒，抖音视频自身数据）
     account_id = Column(Integer, nullable=True)

@@ -247,8 +247,8 @@
     <!-- 作品数据详情 / 编辑弹窗：默认只读，进入编辑态后才可修改 -->
     <el-dialog
       v-model="record.visible"
-      :width="record.mode === 'edit' ? 'min(720px, 52vw)' : 'min(680px, 52vw)'"
-      class="adm-dialog-detail"
+      :width="record.mode === 'edit' ? 'min(800px, 56vw)' : 'min(760px, 56vw)'"
+      class="adm-dialog-detail record-dialog"
       :close-on-click-modal="false"
       destroy-on-close
     >
@@ -275,18 +275,38 @@
             </div>
           </div>
         </div>
-        <div class="rec-section-title">平台采集数据</div>
+        <div class="rec-section-title"><span class="rec-title-mark" />作品信息 <span class="rec-hint">发布视频自身，不涉及参考视频</span></div>
+        <div class="rec-info-grid">
+          <div class="rec-cell">
+            <div class="rec-label">视频类型</div>
+            <div class="rec-value" :class="{ 'is-empty': !record.form.video_type }">{{ record.form.video_type || '—' }}</div>
+          </div>
+          <div class="rec-cell">
+            <div class="rec-label">视频时长</div>
+            <div class="rec-value" :class="{ 'is-empty': record.form.duration == null }">
+              {{ record.form.duration == null ? '—' : Number(record.form.duration).toFixed(1) + ' 秒' }}
+            </div>
+          </div>
+          <div class="rec-cell rec-cell--wide">
+            <div class="rec-label">话题标签</div>
+            <div class="rec-tags">
+              <span v-for="(t, i) in (record.form.tags || [])" :key="i" class="rec-tag">#{{ t }}</span>
+              <span v-if="!(record.form.tags || []).length" class="rec-value is-empty">—</span>
+            </div>
+          </div>
+        </div>
+        <div class="rec-section-title"><span class="rec-title-mark" />平台采集数据</div>
         <div class="rec-grid">
           <div v-for="f in BASE_FIELDS" :key="f.key" class="rec-cell">
             <div class="rec-label">{{ f.label }}</div>
-            <div class="rec-value">{{ formatCount(record.form[f.key]) }}</div>
+            <div class="rec-value rec-value--num">{{ formatCount(record.form[f.key]) }}</div>
           </div>
         </div>
-        <div class="rec-section-title">补充指标 <span class="rec-hint">手工填写</span></div>
+        <div class="rec-section-title"><span class="rec-title-mark" />补充指标 <span class="rec-hint">手工填写</span></div>
         <div class="rec-grid">
           <div v-for="f in MANUAL_FIELDS" :key="f.key" class="rec-cell">
             <div class="rec-label">{{ f.label }}</div>
-            <div class="rec-value" :class="{ 'is-empty': record.form[f.key] == null }">
+            <div class="rec-value rec-value--num" :class="{ 'is-empty': record.form[f.key] == null }">
               {{ record.form[f.key] == null ? '—' : record.form[f.key] + f.unit }}
             </div>
           </div>
@@ -295,7 +315,28 @@
 
       <template v-else>
         <el-form label-width="104px" label-position="right">
-          <div class="rec-section-title">平台采集数据</div>
+          <div class="rec-section-title"><span class="rec-title-mark" />作品信息 <span class="rec-hint">发布视频自身，不涉及参考视频</span></div>
+          <el-row :gutter="12">
+            <el-col :span="12">
+              <el-form-item label="视频类型">
+                <el-input v-model="record.form.video_type" placeholder="如：口播 / 剧情 / 混剪" maxlength="50" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="视频时长">
+                <div class="rec-input-unit">
+                  <el-input-number v-model="record.form.duration" :min="0" :precision="2" :controls="false" style="width: 100%" />
+                  <span class="rec-unit">秒</span>
+                </div>
+              </el-form-item>
+            </el-col>
+            <el-col :span="24">
+              <el-form-item label="话题标签">
+                <el-input v-model="record.tagsText" placeholder="多个标签用逗号分隔，如：穿搭,日常" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <div class="rec-section-title"><span class="rec-title-mark" />平台采集数据</div>
           <el-row :gutter="12">
             <el-col v-for="f in BASE_FIELDS" :key="f.key" :span="12">
               <el-form-item :label="f.label">
@@ -303,7 +344,7 @@
               </el-form-item>
             </el-col>
           </el-row>
-          <div class="rec-section-title">补充指标 <span class="rec-hint">手工填写</span></div>
+          <div class="rec-section-title"><span class="rec-title-mark" />补充指标 <span class="rec-hint">手工填写</span></div>
           <el-row :gutter="12">
             <el-col v-for="f in MANUAL_FIELDS" :key="f.key" :span="12">
               <el-form-item :label="f.label">
@@ -321,7 +362,7 @@
               </el-form-item>
             </el-col>
           </el-row>
-          <div class="rec-section-title">记录信息</div>
+          <div class="rec-section-title"><span class="rec-title-mark" />记录信息</div>
           <el-row :gutter="12">
             <el-col :span="12">
               <el-form-item label="状态">
@@ -662,6 +703,7 @@ const EMPTY_STAT_FORM = () => ({
   plays: 0, likes: 0, comments: 0, collects: 0, shares: 0,
   completion_rate: null, bounce_rate_2s: null, completion_rate_5s: null,
   avg_play_duration: null, recommend_ratio: null, local_ratio: null,
+  video_type: '', tags: [], duration: null,
   account: '', video_id: '', recorded_at: null, data_status: '正常'
 })
 
@@ -701,6 +743,8 @@ const record = reactive({
   mode: 'view',
   row: null,
   snapshot: null,
+  tagsText: '',
+  snapshotTagsText: '',
   form: EMPTY_STAT_FORM()
 })
 
@@ -865,30 +909,42 @@ function openRecord(row) {
     avg_play_duration: row.avg_play_duration ?? null,
     recommend_ratio: row.recommend_ratio ?? null,
     local_ratio: row.local_ratio ?? null,
+    video_type: row.video_type || '',
+    tags: Array.isArray(row.tags) ? [...row.tags] : [],
+    duration: row.duration ?? null,
     account: row.account || '',
     video_id: row.video_id || '',
     recorded_at: null,
     data_status: row.data_status || '正常'
   }
+  record.tagsText = (record.form.tags || []).join(', ')
   record.snapshot = { ...record.form }
+  record.snapshotTagsText = record.tagsText
   record.mode = 'view'
   record.visible = true
 }
 
 function startEdit() {
-  record.snapshot = { ...record.form }
+  record.snapshot = { ...record.form, tags: [...(record.form.tags || [])] }
+  record.snapshotTagsText = record.tagsText
   record.mode = 'edit'
 }
 
 function cancelEdit() {
   record.form = { ...record.snapshot }
+  record.tagsText = record.snapshotTagsText
   record.mode = 'view'
 }
 
 async function saveRecord() {
   record.saving = true
   try {
-    const { data_status: status, ...statFields } = record.form
+    const { data_status: status, ...rest } = record.form
+    const tags = record.tagsText
+      .split(/[,，]/)
+      .map((t) => t.trim().replace(/^#/, ''))
+      .filter(Boolean)
+    const statFields = { ...rest, video_type: (rest.video_type || '').trim(), tags, duration: rest.duration }
     const isImport = !!record.row?.import_id
     if (isImport && record.row.stat_id) {
       // 采集行已关联创作记录：改快照，后端同步回采集行
@@ -1565,14 +1621,24 @@ onMounted(async () => {
   flex-wrap: wrap;
 }
 .rec-sep { color: var(--el-text-color-placeholder); }
+.record-dialog :deep(.el-dialog__body) { padding: 18px 20px 8px; }
 .rec-section-title {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: var(--fs-sm);
-  font-weight: 600;
+  font-size: var(--fs-base);
+  font-weight: 700;
   color: var(--el-text-color-primary);
-  margin: 4px 0 10px;
+  margin: 16px 0 10px;
+}
+.rec-section-title:first-child { margin-top: 4px; }
+.rec-title-mark {
+  display: inline-block;
+  width: 3px;
+  height: 14px;
+  flex: 0 0 auto;
+  border-radius: 2px;
+  background: var(--adm-coral);
 }
 .rec-hint {
   font-size: var(--fs-xs);
@@ -1580,39 +1646,73 @@ onMounted(async () => {
   color: var(--el-text-color-secondary);
   background: var(--el-fill-color-light);
   border-radius: 4px;
-  padding: 1px 6px;
+  padding: 2px 7px;
 }
-.rec-grid {
+.rec-grid,
+.rec-info-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin-bottom: 18px;
 }
 .rec-cell {
-  border: 0.5px solid var(--el-border-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
-  padding: 10px 12px;
+  padding: 11px 12px;
   background: var(--el-fill-color-blank);
   min-width: 0;
 }
+.rec-cell--wide { grid-column: 1 / -1; }
+/* 标签用浅色胶囊 + 小字，值用大号粗体，一眼区分字段名与内容 */
 .rec-label {
-  font-size: var(--fs-xs);
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--el-fill-color-light);
   color: var(--el-text-color-secondary);
-  margin-bottom: 4px;
+  font-size: var(--fs-xs);
+  letter-spacing: 0.02em;
+  margin-bottom: 8px;
 }
 .rec-value {
-  font-size: var(--fs-md);
-  font-weight: 600;
+  font-size: calc(var(--fs-md) + 2px);
+  font-weight: 700;
+  line-height: 1.35;
   color: var(--el-text-color-primary);
+  font-variant-numeric: tabular-nums;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.rec-value.is-empty { color: var(--el-text-color-placeholder); }
+.rec-value--num { letter-spacing: 0.01em; }
+.rec-value.is-empty { color: var(--el-text-color-placeholder); font-weight: 500; }
+.rec-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+}
+.rec-tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .rec-input-unit { display: flex; align-items: center; gap: 6px; }
 .rec-unit { flex-shrink: 0; font-size: var(--fs-xs); color: var(--el-text-color-secondary); }
 @media (max-width: 1024px) {
-  .rec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rec-grid,
+  .rec-info-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* 详情弹窗内表格贴边，通栏显示；表格自身承担横向滚动，避免滚动条冒到弹窗 body */

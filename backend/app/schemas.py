@@ -739,6 +739,9 @@ class PublishStatIn(BaseModel):
     avg_play_duration: Optional[float] = None  # 平均播放时长 秒
     recommend_ratio: Optional[float] = None  # 推荐页占比 %
     local_ratio: Optional[float] = None  # 同城页占比 %
+    video_type: Optional[str] = None  # 视频类型（手工补充）
+    tags: Optional[List[str]] = None  # 已发布视频自身话题标签
+    duration: Optional[float] = None  # 已发布视频自身时长（秒）
     account: str = ""
     source: str = "manual"
     video_id: str = ""  # 抖音作品唯一 ID，采集写入据此去重
@@ -809,6 +812,9 @@ class DouyinImportItemOut(BaseModel):
     avg_play_duration: Optional[float] = None  # 平均播放时长 秒
     recommend_ratio: Optional[float] = None  # 推荐页占比 %
     local_ratio: Optional[float] = None  # 同城页占比 %
+    video_type: Optional[str] = None  # 视频类型（手工补充）
+    tags: Optional[List[str]] = None  # 已发布视频自身话题标签
+    duration: Optional[float] = None  # 已发布视频自身时长（秒）
     create_time: Optional[int] = None
     duration: Optional[float] = None
     account_id: Optional[int] = None
@@ -835,6 +841,9 @@ class DouyinImportUpdate(BaseModel):
     avg_play_duration: Optional[float] = None  # 平均播放时长 秒
     recommend_ratio: Optional[float] = None  # 推荐页占比 %
     local_ratio: Optional[float] = None  # 同城页占比 %
+    video_type: Optional[str] = None  # 视频类型（手工补充）
+    tags: Optional[List[str]] = None  # 已发布视频自身话题标签
+    duration: Optional[float] = None  # 已发布视频自身时长（秒）
 
     account_name: str = ""
 
@@ -858,6 +867,9 @@ class PublishStatUpdate(BaseModel):
     avg_play_duration: Optional[float] = None  # 平均播放时长 秒
     recommend_ratio: Optional[float] = None  # 推荐页占比 %
     local_ratio: Optional[float] = None  # 同城页占比 %
+    video_type: Optional[str] = None  # 视频类型（手工补充）
+    tags: Optional[List[str]] = None  # 已发布视频自身话题标签
+    duration: Optional[float] = None  # 已发布视频自身时长（秒）
     account: str = ""
     recorded_at: Optional[datetime] = None
 
@@ -878,6 +890,9 @@ class PublishStatOut(BaseModel):
     avg_play_duration: Optional[float] = None  # 平均播放时长 秒
     recommend_ratio: Optional[float] = None  # 推荐页占比 %
     local_ratio: Optional[float] = None  # 同城页占比 %
+    video_type: Optional[str] = None  # 视频类型（手工补充）
+    tags: Optional[List[str]] = None  # 已发布视频自身话题标签
+    duration: Optional[float] = None  # 已发布视频自身时长（秒）
     account: str = ""
     source: str = "manual"
     video_id: str = ""

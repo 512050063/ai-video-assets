@@ -185,6 +185,10 @@ def summary(
             "avg_play_duration": latest.avg_play_duration if latest else None,
             "recommend_ratio": latest.recommend_ratio if latest else None,
             "local_ratio": latest.local_ratio if latest else None,
+            # 详情弹窗只展示发布视频自身信息；有快照时优先快照值，否则回落到发布记录
+            "video_type": (getattr(latest, "video_type", None) if latest else None) or "",
+            "tags": (list(latest.tags or []) if latest and latest.tags else list(p.tags or [])),
+            "duration": (latest.duration if latest and latest.duration is not None else p.duration),
             "account": (latest.account if latest else "") or "",
             "source": (latest.source if latest else "manual") or "manual",
             "recorded_at": latest.recorded_at if latest else None,
@@ -281,7 +285,8 @@ def summary(
             "cover": r.cover or "",
             "reference_title": (prod.title if prod else "") or "",
             # 话题标签与时长均取抖音已发布视频自身的采集数据，不回退到关联创作记录
-            "tags": list(r.tags or []),
+            "video_type": (getattr(stat, "video_type", None) if stat else None) or getattr(r, "video_type", None) or "",
+            "tags": (list(stat.tags or []) if stat and stat.tags else list(r.tags or [])),
             "video_file": (prod.video_file or "") if prod else "",
             "category_id": (prod.category_id if prod else None),
             "category_name": (prod.category.name if prod and prod.category else None),
@@ -294,7 +299,7 @@ def summary(
             "published_at": published_at or (prod.published_at if prod else None),
             "published_url": (prod.published_url if prod else "") or "",
             "owner_name": owner_name,
-            "duration": r.duration,
+            "duration": (stat.duration if stat and stat.duration is not None else r.duration),
             "source": "auto",
             "account": r.account_name or (acc.name if acc else ""),
             "recorded_at": (stat.recorded_at if stat else None),
@@ -423,6 +428,13 @@ def _apply_stat_values(stat: PublishStat, data: PublishStatIn) -> None:
     stat.source = data.source or "manual"
     stat.video_id = (data.video_id or "").strip()
     stat.recorded_at = data.recorded_at or datetime.now()
+    # 发布视频自身信息：仅显式传入时覆盖，避免自动同步把手工填写的值清空
+    if "video_type" in data.model_fields_set:
+        stat.video_type = (data.video_type or "").strip() or None
+    if "tags" in data.model_fields_set:
+        stat.tags = list(data.tags or [])
+    if "duration" in data.model_fields_set:
+        stat.duration = data.duration
 
 
 def _upsert_stat(db: Session, production: Production, data: PublishStatIn) -> tuple:
@@ -450,6 +462,9 @@ def _upsert_stat(db: Session, production: Production, data: PublishStatIn) -> tu
         source=(data.source or "manual"),
         video_id=video_id,
         recorded_at=data.recorded_at or datetime.now(),
+        video_type=(data.video_type or "").strip() or None,
+        tags=list(data.tags or []),
+        duration=data.duration,
     )
     db.add(stat)
     _advance_production(db, production, video_id)
@@ -659,6 +674,12 @@ def update_import(
         row.recommend_ratio = data.recommend_ratio
     if "local_ratio" in data.model_fields_set:
         row.local_ratio = data.local_ratio
+    if "video_type" in data.model_fields_set:
+        row.video_type = (data.video_type or "").strip() or None
+    if "tags" in data.model_fields_set:
+        row.tags = list(data.tags or [])
+    if "duration" in data.model_fields_set:
+        row.duration = data.duration
 
     row.account_name = (data.account_name or "").strip()
     # 已关联创作记录时，同一行的数据快照同步更新，避免表格显示旧值
@@ -675,6 +696,9 @@ def update_import(
         stat.avg_play_duration = row.avg_play_duration
         stat.recommend_ratio = row.recommend_ratio
         stat.local_ratio = row.local_ratio
+        stat.video_type = row.video_type
+        stat.tags = list(row.tags or [])
+        stat.duration = row.duration
         stat.account = row.account_name
     db.commit()
     db.refresh(row)
@@ -822,6 +846,9 @@ def match_import(
         source="auto",
         video_id=row.video_id,
         recorded_at=published_at,
+        video_type=row.video_type or "",
+        tags=list(row.tags or []),
+        duration=row.duration,
     )
     # 同一作品若已有快照（重新匹配时），把快照挪到新的创作记录上，不重复建行
     existing_stat = db.query(PublishStat).filter(PublishStat.video_id == row.video_id).first()
@@ -921,6 +948,12 @@ def update_stat(
         stat.recommend_ratio = data.recommend_ratio
     if "local_ratio" in data.model_fields_set:
         stat.local_ratio = data.local_ratio
+    if "video_type" in data.model_fields_set:
+        stat.video_type = (data.video_type or "").strip() or None
+    if "tags" in data.model_fields_set:
+        stat.tags = list(data.tags or [])
+    if "duration" in data.model_fields_set:
+        stat.duration = data.duration
     if "account" in data.model_fields_set:
         stat.account = (data.account or "").strip()
     if data.recorded_at is not None:
@@ -941,6 +974,9 @@ def update_stat(
             imp.avg_play_duration = stat.avg_play_duration
             imp.recommend_ratio = stat.recommend_ratio
             imp.local_ratio = stat.local_ratio
+            imp.video_type = stat.video_type
+            imp.tags = list(stat.tags or [])
+            imp.duration = stat.duration
             if stat.account:
                 imp.account_name = stat.account
 
