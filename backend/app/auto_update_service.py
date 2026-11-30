@@ -16,7 +16,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from .database import SessionLocal
-from .douyin_collector import CollectError, fetch_account, fetch_account_videos
+from .douyin_collector import CollectError, check_login_state, fetch_account, fetch_account_videos
 from .models import DouyinImport, Production, PublishAccount, PublishAccountSnapshot, PublishStat, SystemSetting
 from .routers.settings import normalize_auto_update
 
@@ -365,11 +365,24 @@ def run_auto_update(
                 continue
             total += 1
 
-            # 离线账号：推送页头消息由 /publish-accounts/reminders 实时生成，这里只跳过
+            # 离线账号：先用该账号保存的历史会话静默校验一次。
+            # 很多「离线」是偶发采集失败误标，profile 里的 cookie 其实还有效；
+            # 静默恢复后继续更新，避免自动任务长期跳过。
             if account.douyin_login_status != "已登录":
-                offline += 1
-                details.append(_mark_offline(account, "账号离线，自动更新已跳过，请重新扫码"))
-                continue
+                profile_key = (account.douyin_profile or "").strip() or f"account_{account.id}"
+                restored = False
+                try:
+                    state = check_login_state(profile_key)
+                    restored = bool(state and state.get("logged_in"))
+                except Exception:
+                    restored = False
+                if restored:
+                    account.douyin_login_status = "已登录"
+                    account.douyin_login_at = datetime.now()
+                else:
+                    offline += 1
+                    details.append(_mark_offline(account, "账号离线，自动更新已跳过，请重新扫码"))
+                    continue
             collect_query = _account_query(account)
             if not collect_query:
                 offline += 1

@@ -450,6 +450,37 @@ async function main() {
   })
 
   try {
+    // check：仅用已保存的历史登录态静默校验，不抓二维码、不截图。
+    // 用于点击「离线」时先尝试恢复：有 sessionid 即视为在线，并顺带读回账号资料。
+    if (action === 'check') {
+      await page.goto(payload.url || 'https://www.douyin.com/', { waitUntil: 'domcontentloaded', timeout: 45000 })
+      const cookies = await context.cookies()
+      const logged = cookies.some((c) => /^(sessionid|sessionid_ss)$/.test(c.name) && c.value)
+      if (!logged) {
+        out({ ok: false, need_login: true, message: '历史登录态已失效，需要重新扫码' })
+        return
+      }
+      let self = null
+      try {
+        self = await readSelfUser(page)
+      } catch (_) { /* 读不到资料不影响登录态判定 */ }
+      out({
+        ok: true,
+        data: {
+          logged_in: true,
+          name: (self && self.name) || '',
+          douyin_uid: (self && self.douyin_uid) || '',
+          sec_uid: (self && self.sec_uid) || '',
+          avatar: (self && self.avatar) || '',
+          followers_count: (self && self.followers_count) || 0,
+          likes_count: (self && self.likes_count) || 0,
+          video_count: (self && self.video_count) || 0,
+          message: '历史登录态有效',
+        },
+      })
+      return
+    }
+
     if (action === 'login') {
       await page.goto(payload.url || 'https://www.douyin.com/', { waitUntil: 'domcontentloaded', timeout: 45000 })
 

@@ -656,6 +656,23 @@ def fetch_video(url: str, channel: str = "auto", profile_key: str = "") -> dict:
     )
 
 
+def check_login_state(profile_key: str = "") -> dict:
+    """用已保存的历史登录态静默校验，不抓二维码、不弹窗。
+
+    返回 dict：logged_in=True 表示历史会话仍有效，并尽力带回账号资料；
+    logged_in=False / need_login=True 表示需重新扫码。
+    """
+    result = _run_browser_collector(
+        "check",
+        {"url": "https://www.douyin.com/", "profile_key": profile_key},
+        timeout=90,
+        headless=True,
+        profile_key=profile_key,
+        dedicated=bool(profile_key),
+    )
+    return result or {}
+
+
 def login_douyin(
     profile_key: str = "",
     qr_callback: Optional[Callable[[dict], None]] = None,

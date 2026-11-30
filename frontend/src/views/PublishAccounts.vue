@@ -796,7 +796,8 @@ async function pollRemoteLogin() {
           duration: 8000,
         })
       } else {
-        ElMessage.success(result.created ? '扫码成功，已新建账号' : `扫码成功，已更新账号「${result.account_name || ''}」`)
+        // 后端 success 消息已包含发布数据同步与快照结果，优先展示
+        ElMessage.success(data.message || (result.created ? '扫码成功，已新建账号' : `扫码成功，已更新账号「${result.account_name || ''}」`))
       }
       qrSession.value = ''
       return
@@ -830,11 +831,22 @@ async function loginNewAccount() {
   }
 }
 
-// 表格内点击登录状态：用该账号自己的登录态重新扫码
+// 表格内点击登录状态：先用该账号的历史会话静默恢复在线，
+// 只有历史会话失效才弹扫码窗，避免「已有登录态却弹抖音页面截图」的困惑。
 async function loginAccount(row) {
   if (loggingId.value !== null) return
   loggingId.value = row.id
   try {
+    const { data } = await api.post('/douyin/login/resume', { account_id: row.id })
+    if (data.ok && data.resumed) {
+      ElMessage.success(data.message || '已用历史登录态恢复在线')
+      await load()
+      return
+    }
+    // 历史会话失效 → 走扫码登录
+    await startRemoteLogin(row.id)
+  } catch (e) {
+    // 恢复接口异常时也兜底走扫码
     await startRemoteLogin(row.id)
   } finally {
     loggingId.value = null

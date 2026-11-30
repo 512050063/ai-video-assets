@@ -23,6 +23,7 @@ from ..auto_update_service import (
 from ..database import SessionLocal, get_db
 from ..douyin_collector import (
     CollectError,
+    check_login_state,
     fetch_account,
     fetch_account_videos,
     fetch_video,
@@ -76,12 +77,20 @@ def _capture_account_values(account) -> dict:
     }
 
 
-def _mark_login_state(account, ok: bool) -> None:
-    """采集结果反写登录状态，方便前端提示该账号是否需要重新扫码。"""
+def _mark_login_state(account, ok: bool, need_login: bool = False) -> None:
+    """采集结果反写登录状态，方便前端提示该账号是否需要重新扫码。
+
+    关键：只有明确「登录态失效 / 需要重新验证」时才标记「需验证」。
+    抖音风控、网络抖动、超时、页面结构变化等临时失败一律保持原状态，
+    避免把有效登录态误标为离线、导致自动任务长期跳过形成恶性循环。
+    """
     if not account:
         return
-    # 采集成功只说明登录态可用；登录时间由扫码接口单独写入
-    account.douyin_login_status = "已登录" if ok else "需验证"
+    if ok:
+        # 采集成功只说明登录态可用；登录时间由扫码接口单独写入
+        account.douyin_login_status = "已登录"
+    elif need_login:
+        account.douyin_login_status = "需验证"
 
 
 @router.post("/account/fetch", response_model=DouyinAccountFetchOut)
@@ -95,7 +104,7 @@ def fetch_account_info(
     try:
         info = fetch_account(data.query, data.channel, profile_key=profile_key)
     except CollectError as exc:
-        _mark_login_state(account, False)
+        _mark_login_state(account, False, exc.need_login)
         db.commit()
         return DouyinAccountFetchOut(
             ok=False,
@@ -167,7 +176,7 @@ def sync_one_account(
             except CollectError as exc:
                 video_note = f"发布数据同步失败：{exc.message}"
                 if getattr(exc, "need_login", False):
-                    _mark_login_state(account, False)
+                    _mark_login_state(account, False, True)
         snapshot = create_account_snapshot(
             account, source="manual", note="手动点击更新；" + video_note,
             fetched_video_count=videos_fetched, previous=before
@@ -175,7 +184,7 @@ def sync_one_account(
         db.add(snapshot)
         db.commit()
     except CollectError as exc:
-        _mark_login_state(account, False)
+        _mark_login_state(account, False, exc.need_login)
         db.commit()
         return {
             "ok": False,
@@ -246,14 +255,14 @@ def sync_all_accounts(
                 except CollectError as exc:
                     note += f"；发布数据同步失败：{exc.message}"
                     if getattr(exc, "need_login", False):
-                        _mark_login_state(account, False)
+                        _mark_login_state(account, False, True)
             db.add(create_account_snapshot(
                 account, source="manual", note=note,
                 fetched_video_count=fetched_video_count, previous=before
             ))
             succeeded += 1
         except CollectError as exc:
-            _mark_login_state(account, False)
+            _mark_login_state(account, False, exc.need_login)
             failed.append({
                 "id": account.id,
                 "name": account.name,
@@ -280,7 +289,7 @@ def fetch_account_videos_info(
     try:
         info = fetch_account_videos(data.query, data.limit, profile_key=profile_key)
     except CollectError as exc:
-        _mark_login_state(account, False)
+        _mark_login_state(account, False, exc.need_login)
         db.commit()
         return DouyinVideosFetchOut(
             ok=False,
@@ -351,7 +360,7 @@ def fetch_videos_by_account(
     account.douyin_profile = profile_key
     query = _account_video_query(account)
     if not query:
-        _mark_login_state(account, False)
+        # 未保存主页属于资料缺失，不是登录态失效，不改动在线状态
         db.commit()
         return DouyinVideosFetchOut(
             ok=False,
@@ -361,7 +370,7 @@ def fetch_videos_by_account(
     try:
         info = fetch_account_videos(query, data.limit, profile_key=profile_key)
     except CollectError as exc:
-        _mark_login_state(account, False)
+        _mark_login_state(account, False, exc.need_login)
         db.commit()
         return DouyinVideosFetchOut(
             ok=False,
@@ -418,7 +427,7 @@ def fetch_videos_batch(
             continue
         query = _account_video_query(account)
         if not query:
-            _mark_login_state(account, False)
+            # 资料缺失，不是登录态失效
             results.append({"account_id": account_id, "name": account.name, "ok": False,
                             "message": "未保存抖音主页 / 抖音号，请先重新扫码登录",
                             "need_login": True, "videos": []})
@@ -429,7 +438,7 @@ def fetch_videos_batch(
         try:
             info = fetch_account_videos(query, data.limit, profile_key=profile_key)
         except CollectError as exc:
-            _mark_login_state(account, False)
+            _mark_login_state(account, False, exc.need_login)
             need_login = need_login or bool(exc.need_login)
             results.append({"account_id": account_id, "name": account.name, "ok": False,
                             "message": exc.message, "need_login": bool(exc.need_login), "videos": []})
@@ -530,7 +539,7 @@ def fetch_stats_info(
     try:
         info = fetch_video(data.url, data.channel, profile_key=profile_key)
     except CollectError as exc:
-        _mark_login_state(account, False)
+        _mark_login_state(account, False, exc.need_login)
         db.commit()
         return DouyinStatsFetchOut(
             ok=False,
@@ -685,41 +694,79 @@ def _enrich_stats_into(result: dict, home_url: str, profile_key: str) -> bool:
     return got
 
 
-def _enrich_login_result(
+def _finalize_login_sync(
     session_id: str,
     profile_key: str,
     home_url: str,
     payload: dict,
     update_fn,
+    need_enrich: bool,
 ) -> None:
-    """后台线程：登录确认后补抓统计数据，更新账号并推进会话到 success。
+    """后台线程：登录确认后统一收尾——补抓资料 → 同步发布数据 → 写快照 → success。
 
-    补抓失败不会影响登录态：账号保持已登录、数据为 0，
-    会话带 stats_enrich_failed 标记，前端提示用户点「更新」按钮重试。
-    保持 payload 外层结构（created/account_name）不变，供前端成功提示使用。
+    登录成功等价于「更新一次」：无论 Node 是否已带回统计，都写一条历史快照记录，
+    并按配置同步发布数据。此前只回写账号三项指标，导致用户看到「数据变了但没记录、
+    发布数据没更新」。任何一步失败都不影响已保存的登录态，仅在消息里提示重试。
     """
     data = payload.setdefault("data", {})
-    enriched = _enrich_stats_into(data, home_url, profile_key)
-    if enriched:
-        db = SessionLocal()
-        try:
-            account_id = payload.get("account_id")
-            account = db.query(PublishAccount).get(account_id) if account_id else None
-            if account:
+    enriched = True
+    if need_enrich:
+        enriched = _enrich_stats_into(data, home_url, profile_key)
+
+    db = SessionLocal()
+    video_note = ""
+    fetched = 0
+    try:
+        account_id = payload.get("account_id")
+        account = db.query(PublishAccount).get(account_id) if account_id else None
+        if account:
+            if need_enrich and enriched:
                 for field in ("video_count", "likes_count", "followers_count"):
                     value = int(data.get(field) or 0)
                     if value:
                         setattr(account, field, value)
-                account.douyin_login_status = "已登录"
-                account.updated_at = datetime.now()
-                db.commit()
+            account.douyin_login_status = "已登录"
+            account.updated_at = datetime.now()
+
+            # 同步发布数据（与手动「更新」同一配置、同一通道）
+            cfg = get_auto_update_config(db)
+            if cfg["sync_publish_data"]:
+                try:
+                    created, updated, fetched, hidden, restored = sync_account_publish_videos(
+                        db, account, cfg["video_limit"]
+                    )
+                    video_note = f"同步发布数据 {fetched} 条（新增 {created} / 更新 {updated}）"
+                    if hidden or restored:
+                        video_note += f"；隐藏对账：新隐藏 {hidden} 条、恢复 {restored} 条"
+                except CollectError as exc:
+                    video_note = f"发布数据同步失败：{exc.message}"
+
+            before = payload.get("before") or _capture_account_values(account)
+            db.add(create_account_snapshot(
+                account,
+                source="login",
+                note="扫码登录成功后自动更新；" + (video_note or "账号资料已同步"),
+                fetched_video_count=fetched,
+                previous=before,
+            ))
+            db.commit()
+    except Exception:
+        enriched = False
+        try:
+            db.rollback()
         except Exception:
             pass
-        finally:
-            db.close()
+    finally:
+        db.close()
+
+    message = "扫码成功，账号资料" + ("与发布数据" if video_note and not video_note.startswith("失败") else "") + "已同步"
+    if video_note.startswith("发布数据同步失败"):
+        message += f"；{video_note}"
+    if not enriched:
+        message = "扫码成功，但账号资料同步失败，可点击「更新」按钮重试"
     update_fn(
         status="success",
-        message="扫码成功，账号资料已同步" if enriched else "扫码成功，但账号资料同步失败，可点击「更新」按钮重试",
+        message=message,
         result=payload,
         stats_enrich_failed=not enriched,
     )
@@ -771,6 +818,9 @@ def _apply_login_result(
             db.flush()
             created = True
 
+    # 更新前三项指标：作为登录成功后写快照的增量基准
+    before = _capture_account_values(account)
+
     # 扫码目录（临时 key）直接作为该账号专属登录态保存，后续采集直接复用，
     # 全程不改名、不删除目录，避免历史残留目录触发批量删除守卫。
     have_stats = any(int(result.get(f) or 0) for f in ("video_count", "likes_count", "followers_count"))
@@ -806,6 +856,7 @@ def _apply_login_result(
         "account_name": account.name,
         "data": result,
         "owner": user.username if user else "",
+        "before": before,
     }
 
 
@@ -886,32 +937,115 @@ def _login_worker(
         db.close()
 
     have_stats = any(int((payload.get("data") or {}).get(f) or 0) for f in ("video_count", "likes_count", "followers_count"))
-    if have_stats:
-        # Node 端 readSelfUser 已带齐统计数据，无需补抓，直接完成
-        update(
-            status="success",
-            message="扫码成功，账号资料已同步",
-            result=payload,
-            stats_enrich_failed=False,
-        )
-        return
-
+    # 无论 Node 是否已带回统计，都先关窗，再由后台线程统一完成
+    # 「补抓资料 → 同步发布数据 → 写历史快照」，确保登录成功一定会留下更新记录。
     update(
         status="logged_in",
-        message="登录成功，正在同步账号资料…",
+        message="登录成功，正在同步账号资料与发布数据…",
         result=payload,
         stats_enrich_failed=False,
     )
-    enrich_payload = dict(payload)
-    enrich_payload["data"] = dict(payload.get("data") or {})
+    sync_payload = dict(payload)
+    sync_payload["data"] = dict(payload.get("data") or {})
     home_url = (result.get("home_url") or "").strip() or (
         f"https://www.douyin.com/user/{result['sec_uid']}" if result.get("sec_uid") else ""
     )
     threading.Thread(
-        target=_enrich_login_result,
-        args=(session_id, profile_key, home_url, enrich_payload, update),
+        target=_finalize_login_sync,
+        args=(session_id, profile_key, home_url, sync_payload, update, not have_stats),
         daemon=True,
     ).start()
+
+
+@router.post("/login/resume", response_model=dict)
+def resume_login_from_profile(
+    data: DouyinLoginIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """点击「离线」时先用该账号已保存的历史会话静默恢复在线。
+
+    - 历史会话有效：不再弹扫码窗，直接恢复在线、更新账号资料、同步发布数据、
+      写一条历史快照，返回 ok=True。
+    - 历史会话失效：返回 need_login=True，前端再弹出扫码登录窗。
+    """
+    if not data.account_id:
+        return {"ok": False, "need_login": True, "message": "未指定账号"}
+    account = db.query(PublishAccount).get(data.account_id)
+    if not account:
+        raise HTTPException(status_code=404, detail="发布账号不存在")
+    profile_key = (account.douyin_profile or "").strip() or f"account_{account.id}"
+    account.douyin_profile = profile_key
+
+    before = _capture_account_values(account)
+    try:
+        state = check_login_state(profile_key)
+    except CollectError as exc:
+        return {"ok": False, "need_login": bool(getattr(exc, "need_login", False)) or True,
+                "message": exc.message}
+    except Exception as exc:  # pragma: no cover
+        return {"ok": False, "need_login": False, "message": f"登录态校验异常：{exc}"}
+
+    if not state or not state.get("logged_in"):
+        return {"ok": False, "need_login": True,
+                "message": (state or {}).get("message") or "历史登录态已失效，请重新扫码"}
+
+    # 历史会话有效：用带回的资料回填账号，标记在线
+    result = dict(state)
+    have_stats = any(int(result.get(f) or 0) for f in ("video_count", "likes_count", "followers_count"))
+    if not have_stats:
+        home_url = _account_video_query(account)
+        _enrich_stats_into(result, home_url, profile_key)
+    for field in ("name", "douyin_uid", "sec_uid", "avatar"):
+        value = result.get(field)
+        if value:
+            setattr(account, field, value)
+    if result.get("sec_uid") and not account.home_url:
+        account.home_url = f"https://www.douyin.com/user/{result['sec_uid']}"
+    for field in ("video_count", "likes_count", "followers_count"):
+        value = int(result.get(field) or 0)
+        if value:
+            setattr(account, field, value)
+    account.douyin_login_status = "已登录"
+    account.douyin_login_at = datetime.now()
+    account.last_synced_at = datetime.now()
+    account.updated_at = datetime.now()
+
+    # 同步发布数据 + 写快照，与扫码登录、手动更新口径一致
+    video_note = ""
+    fetched = 0
+    cfg = get_auto_update_config(db)
+    if cfg["sync_publish_data"]:
+        try:
+            created, updated, fetched, hidden, restored = sync_account_publish_videos(
+                db, account, cfg["video_limit"]
+            )
+            video_note = f"同步发布数据 {fetched} 条（新增 {created} / 更新 {updated}）"
+            if hidden or restored:
+                video_note += f"；隐藏对账：新隐藏 {hidden} 条、恢复 {restored} 条"
+        except CollectError as exc:
+            video_note = f"发布数据同步失败：{exc.message}"
+    db.add(create_account_snapshot(
+        account,
+        source="login",
+        note="历史登录态自动恢复；" + (video_note or "账号资料已同步"),
+        fetched_video_count=fetched,
+        previous=before,
+    ))
+    db.commit()
+    db.refresh(account)
+    return {
+        "ok": True,
+        "resumed": True,
+        "account": {
+            "id": account.id,
+            "name": account.name,
+            "video_count": account.video_count,
+            "likes_count": account.likes_count,
+            "followers_count": account.followers_count,
+        },
+        "message": "已用历史登录态恢复在线" + ("；" + video_note if video_note else ""),
+    }
 
 
 @router.post("/login/start", response_model=dict)
@@ -1019,7 +1153,7 @@ def douyin_login(
     try:
         result = login_douyin(profile_key)
     except CollectError as exc:
-        _mark_login_state(account, False)
+        _mark_login_state(account, False, True)
         db.commit()
         return {
             "ok": False,
@@ -1032,7 +1166,7 @@ def douyin_login(
 
     # 防御：登录态未确认时绝不建号、绝不标记为已登录
     if not result or not result.get("logged_in"):
-        _mark_login_state(account, False)
+        _mark_login_state(account, False, True)
         db.commit()
         return {
             "ok": False,
