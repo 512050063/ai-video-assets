@@ -393,8 +393,8 @@ watch(() => route.params.id, async (id) => { if (id) await load() })
 .edit-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
 .edit-main, .edit-side { min-width: 0; }
 .opt-title { margin-right: 10px; }
-.opt-tag { float: right; color: #909399; font-size: 12px; }
-.link-preview { margin-top: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; padding: 6px 10px; border-radius: 10px; background: rgba(64, 158, 255, 0.07); }
+.opt-tag { float: right; color: #909399; font-size: clamp(10px, 0.75vw, 12px); }
+.link-preview { margin-top: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: clamp(10px, 0.75vw, 12px); padding: 6px 10px; border-radius: 10px; background: rgba(64, 158, 255, 0.07); }
 .link-label { color: var(--adm-text-secondary); }
 .link-tags { color: var(--adm-text-placeholder); }
 
@@ -404,13 +404,13 @@ watch(() => route.params.id, async (id) => { if (id) await load() })
 .char-option.is-picked { border-color: var(--el-color-primary); background: rgba(64, 158, 255, 0.1); box-shadow: 0 6px 16px -6px rgba(64, 158, 255, 0.4); }
 .char-option-img { width: 100%; height: 68px; border-radius: 10px; display: block; background: var(--adm-panel-soft); }
 .char-option-img--empty { display: grid; place-items: center; color: var(--adm-text-placeholder); }
-.char-option-name { margin-top: 5px; font-size: 12px; text-align: center; color: var(--adm-text-regular); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.char-option-name { margin-top: 5px; font-size: clamp(10px, 0.75vw, 12px); text-align: center; color: var(--adm-text-regular); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .char-check { position: absolute; top: 10px; right: 10px; width: 18px; height: 18px; border-radius: 50%; background: var(--el-color-primary); color: #fff; display: grid; place-items: center; }
 .asset-tabs :deep(.el-tabs__header) { margin-bottom: 12px; }
 
 .role-list { display: flex; flex-direction: column; gap: 6px; width: 100%; }
 .role-item { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; background: var(--adm-panel); border: 1px solid var(--adm-border); }
-.role-name { font-size: 13px; color: var(--adm-text-primary); font-weight: 500; min-width: 90px; }
+.role-name { font-size: clamp(11px, 0.8125vw, 13px); color: var(--adm-text-primary); font-weight: 500; min-width: 90px; }
 
 .prompt-editor { width: 100%; display: flex; flex-direction: column; gap: 8px; }
 .prompt-row { display: flex; gap: 8px; align-items: flex-start; }
@@ -422,7 +422,7 @@ watch(() => route.params.id, async (id) => { if (id) await load() })
 .tl-dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; background: rgba(144, 147, 153, 0.35); border: 2px solid var(--adm-surface-solid); box-shadow: 0 0 0 1px rgba(123, 163, 209, 0.2); }
 .tl-dot.is-done { background: var(--el-color-primary); box-shadow: 0 0 0 1px rgba(64, 158, 255, 0.4); }
 .tl-body { flex: 1; min-width: 0; }
-.tl-label { font-size: 12.5px; color: var(--adm-text-secondary); margin-bottom: 4px; }
+.tl-label { font-size: clamp(10.5px, 0.7812vw, 12.5px); color: var(--adm-text-secondary); margin-bottom: 4px; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
 /* 图标显示模式下的平台选项 */
 .platform-opt-icon { display: inline-grid; place-items: center; cursor: default; }

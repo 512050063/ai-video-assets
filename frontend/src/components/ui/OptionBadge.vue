@@ -58,7 +58,7 @@ const titleText = computed(() => normalizedName.value)
   vertical-align: middle;
 }
 .option-badge-text {
-  font-size: 12.5px;
+  font-size: clamp(10.5px, 0.7812vw, 12.5px);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -70,7 +70,7 @@ const titleText = computed(() => normalizedName.value)
   justify-content: center;
   padding: 2px 9px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   font-weight: 600;
   line-height: 1.5;
   white-space: nowrap;
@@ -90,7 +90,7 @@ const titleText = computed(() => normalizedName.value)
   flex-shrink: 0;
   border-radius: 6px;
   color: #fff;
-  font-size: 11px;
+  font-size: clamp(9px, 0.6875vw, 11px);
   font-weight: 600;
 }
 </style>

@@ -153,7 +153,7 @@ onBeforeUnmount(() => {
 
 .adm-confirm-title {
   margin: 0;
-  font-size: 18px;
+  font-size: clamp(15px, 1.125vw, 18px);
   font-weight: 700;
   line-height: 1.3;
   color: var(--adm-text-primary);
@@ -163,7 +163,7 @@ onBeforeUnmount(() => {
 .adm-confirm-message {
   margin: 0;
   max-width: 268px;
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
   line-height: 1.55;
   color: var(--adm-text-secondary);
   text-align: center;
@@ -185,7 +185,7 @@ onBeforeUnmount(() => {
   border: 0;
   border-radius: 999px;
   cursor: pointer;
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
   font-weight: 600;
   line-height: 1;
   transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease, background-color 0.16s ease;

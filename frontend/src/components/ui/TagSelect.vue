@@ -80,7 +80,7 @@ defineExpose({ reload: loadOptions })
   gap: 12px;
 }
 .adm-tag-opt-count {
-  font-size: 11px;
+  font-size: clamp(9px, 0.6875vw, 11px);
   color: var(--adm-text-muted);
   font-variant-numeric: tabular-nums;
 }

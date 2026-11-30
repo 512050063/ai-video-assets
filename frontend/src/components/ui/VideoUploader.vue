@@ -115,7 +115,7 @@ function clear() {
 }
 .video-name {
   display: block;
-  font-size: 12.5px;
+  font-size: clamp(10.5px, 0.7812vw, 12.5px);
   color: var(--adm-text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -144,11 +144,11 @@ function clear() {
   background: var(--adm-active-bg);
 }
 .video-drop-text {
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
   color: var(--adm-text-secondary);
 }
 .video-drop-tip {
-  font-size: 11px;
+  font-size: clamp(9px, 0.6875vw, 11px);
 }
 .video-input {
   display: none;

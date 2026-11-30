@@ -82,14 +82,14 @@ function cancel() {
   width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
   color: #e6a23c; background: rgba(230, 162, 60, 0.12); margin-bottom: 14px;
 }
-.dup-title { margin: 0 0 8px; font-size: 18px; font-weight: 600; color: var(--adm-text-primary, #303133); }
-.dup-message { margin: 0 0 16px; font-size: 13px; line-height: 1.6; color: var(--adm-text-secondary, #606266); word-break: break-all; }
-.dup-field label { display: block; font-size: 13px; font-weight: 600; color: var(--adm-text-primary, #303133); margin-bottom: 6px; }
-.dup-field-hint { display: block; font-size: 11px; color: var(--adm-text-secondary, #909399); margin-top: 6px; }
+.dup-title { margin: 0 0 8px; font-size: clamp(15px, 1.125vw, 18px); font-weight: 600; color: var(--adm-text-primary, #303133); }
+.dup-message { margin: 0 0 16px; font-size: clamp(11px, 0.8125vw, 13px); line-height: 1.6; color: var(--adm-text-secondary, #606266); word-break: break-all; }
+.dup-field label { display: block; font-size: clamp(11px, 0.8125vw, 13px); font-weight: 600; color: var(--adm-text-primary, #303133); margin-bottom: 6px; }
+.dup-field-hint { display: block; font-size: clamp(9px, 0.6875vw, 11px); color: var(--adm-text-secondary, #909399); margin-top: 6px; }
 .dup-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 18px; }
 .dup-btn {
   border: 1px solid var(--adm-border, #dcdfe6); border-radius: 8px; padding: 9px 12px;
-  font-size: 13px; cursor: pointer; background: var(--adm-panel, #f5f7fa);
+  font-size: clamp(11px, 0.8125vw, 13px); cursor: pointer; background: var(--adm-panel, #f5f7fa);
   color: var(--adm-text-primary, #303133); transition: all 0.15s ease;
 }
 .dup-btn:hover:not(:disabled) { border-color: var(--el-color-primary); color: var(--el-color-primary); }
@@ -97,5 +97,5 @@ function cancel() {
 .dup-btn.is-primary { background: var(--el-color-primary); border-color: var(--el-color-primary); color: #fff; }
 .dup-btn.is-primary:hover:not(:disabled) { opacity: 0.85; color: #fff; }
 .dup-btn.is-cancel { grid-column: 1 / -1; }
-.dup-footnote { margin: 14px 0 0; font-size: 11px; line-height: 1.6; color: var(--adm-text-secondary, #909399); }
+.dup-footnote { margin: 14px 0 0; font-size: clamp(9px, 0.6875vw, 11px); line-height: 1.6; color: var(--adm-text-secondary, #909399); }
 </style>

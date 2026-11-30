@@ -43,7 +43,7 @@
       <GridSkeleton v-if="loading" :rows="8" :cols="6" />
       <div class="adm-table-wrap">
         <el-table :data="pagedList" stripe style="width: 100%" empty-text="还没有创意，点右上角「收集创意」开始">
-          <el-table-column label="封面" width="88" align="center">
+          <el-table-column label="封面" min-width="88" align="center">
             <template #default="{ row }">
               <div class="adm-cell-cover">
                 <img v-if="row.cover" :src="row.cover" class="adm-cover-thumb" :alt="row.title" />
@@ -1058,7 +1058,7 @@ watch(() => route.query.keyword, (kw) => {
   align-items: center;
   gap: 6px;
   margin-top: 3px;
-  font-size: 11px;
+  font-size: clamp(9px, 0.6875vw, 11px);
   line-height: 1.4;
   color: var(--adm-text-placeholder, #a8abb2);
 }
@@ -1089,7 +1089,7 @@ watch(() => route.query.keyword, (kw) => {
   border-radius: 6px;
   background: var(--adm-blue-bg, #eef4ff);
   color: var(--el-color-primary, #4a7cc4);
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   font-weight: 600;
   line-height: 1;
   overflow: hidden;
@@ -1101,7 +1101,7 @@ watch(() => route.query.keyword, (kw) => {
   box-sizing: border-box;
   width: 106px;
   text-align: center;
-  font-size: 10.5px;
+  font-size: clamp(8.5px, 0.6562vw, 10.5px);
   color: var(--adm-text-placeholder, #a8abb2);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1140,7 +1140,7 @@ watch(() => route.query.keyword, (kw) => {
   justify-content: center;
 }
 .video-stat-num {
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   font-weight: 600;
   color: var(--adm-text-regular, #303133);
 }
@@ -1171,7 +1171,7 @@ watch(() => route.query.keyword, (kw) => {
   border-radius: 9px;
   background: var(--adm-surface-sunken);
   color: var(--adm-text-secondary);
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
   line-height: 1;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -1199,7 +1199,7 @@ watch(() => route.query.keyword, (kw) => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12.5px;
+  font-size: clamp(10.5px, 0.7812vw, 12.5px);
 }
 .want-name.is-mine {
   color: var(--el-color-primary);
@@ -1297,7 +1297,7 @@ watch(() => route.query.keyword, (kw) => {
   width: 26px;
   height: 26px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   font-weight: 700;
   line-height: 1;
 }
@@ -1324,7 +1324,7 @@ watch(() => route.query.keyword, (kw) => {
   border-radius: 6px;
   background: #eaf7f0;
   color: #3da377;
-  font-size: 11.5px;
+  font-size: clamp(9.5px, 0.7188vw, 11.5px);
   font-weight: 600;
   line-height: 1;
   overflow: hidden;
@@ -1335,7 +1335,7 @@ watch(() => route.query.keyword, (kw) => {
   display: block;
   width: 76px;
   text-align: center;
-  font-size: 10.5px;
+  font-size: clamp(8.5px, 0.6562vw, 10.5px);
   color: var(--adm-text-placeholder, #a8abb2);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1354,7 +1354,7 @@ watch(() => route.query.keyword, (kw) => {
   border: none;
   background: transparent;
   color: var(--el-color-primary, #409eff);
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
   font-weight: 600;
   cursor: pointer;
   transition: color 0.2s ease;
@@ -1385,7 +1385,7 @@ watch(() => route.query.keyword, (kw) => {
   border-radius: 0;
   background: transparent;
   color: var(--adm-text-secondary);
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
   font-weight: 600;
   cursor: pointer;
   transition: color 0.2s ease;
@@ -1474,7 +1474,7 @@ watch(() => route.query.keyword, (kw) => {
 }
 .comment-empty {
   text-align: center;
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
   color: var(--adm-text-placeholder);
   padding: 24px 0;
 }
@@ -1491,7 +1491,7 @@ watch(() => route.query.keyword, (kw) => {
   color: var(--adm-blue);
   display: grid;
   place-items: center;
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   font-weight: 700;
 }
 .comment-main { flex: 1; min-width: 0; }
@@ -1501,21 +1501,21 @@ watch(() => route.query.keyword, (kw) => {
   gap: 8px;
 }
 .comment-user {
-  font-size: 12.5px;
+  font-size: clamp(10.5px, 0.7812vw, 12.5px);
   font-weight: 600;
   color: var(--adm-text-primary);
 }
 .comment-time {
-  font-size: 11.5px;
+  font-size: clamp(9.5px, 0.7188vw, 11.5px);
   color: var(--adm-text-placeholder);
 }
 .comment-del {
   margin-left: auto;
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
 }
 .comment-content {
   margin-top: 3px;
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
   line-height: 1.6;
   color: var(--adm-text-regular);
   white-space: pre-wrap;
@@ -1533,10 +1533,10 @@ watch(() => route.query.keyword, (kw) => {
   gap: 12px;
 }
 
-.parse-tip { margin-top: 6px; font-size: 12px; line-height: 1.5; color: var(--adm-text-secondary); padding: 6px 10px; border-radius: 10px; background: rgba(64, 158, 255, 0.08); }
+.parse-tip { margin-top: 6px; font-size: clamp(10px, 0.75vw, 12px); line-height: 1.5; color: var(--adm-text-secondary); padding: 6px 10px; border-radius: 10px; background: rgba(64, 158, 255, 0.08); }
 .parse-tip.is-warn { color: var(--adm-state-warning-fg); background: var(--adm-state-warning-bg); }
-.parse-duplicate-tip { margin-top: 6px; font-size: 12px; line-height: 1.5; color: #c45656; padding: 6px 10px; border-radius: 10px; background: rgba(245, 108, 108, 0.12); border: 1px solid rgba(245, 108, 108, 0.3); }
+.parse-duplicate-tip { margin-top: 6px; font-size: clamp(10px, 0.75vw, 12px); line-height: 1.5; color: #c45656; padding: 6px 10px; border-radius: 10px; background: rgba(245, 108, 108, 0.12); border: 1px solid rgba(245, 108, 108, 0.3); }
 
 .cover-edit { display: flex; align-items: center; gap: 12px; }
-.cover-tip { font-size: 12px; color: var(--adm-text-placeholder); line-height: 1.5; }
+.cover-tip { font-size: clamp(10px, 0.75vw, 12px); color: var(--adm-text-placeholder); line-height: 1.5; }
 </style>

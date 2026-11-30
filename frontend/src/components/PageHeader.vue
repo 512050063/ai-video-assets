@@ -91,13 +91,13 @@ defineProps({
 }
 
 .page-head-text .adm-page-title {
-  font-size: 20px;
+  font-size: clamp(17px, 1.25vw, 20px);
   line-height: 1.3;
 }
 
 .page-head-text .adm-page-desc {
   margin-top: 3px;
-  font-size: 12.5px;
+  font-size: clamp(10.5px, 0.7812vw, 12.5px);
   line-height: 1.4;
   color: var(--adm-text-secondary);
 }
@@ -117,8 +117,8 @@ defineProps({
     padding-bottom: 10px;
     gap: 10px;
   }
-  .page-head-text .adm-page-title { font-size: 18px; }
-  .page-head-text .adm-page-desc { font-size: 11.5px; }
+  .page-head-text .adm-page-title { font-size: clamp(15px, 1.125vw, 18px); }
+  .page-head-text .adm-page-desc { font-size: clamp(9.5px, 0.7188vw, 11.5px); }
   .page-head-right { gap: 6px; }
 }
 

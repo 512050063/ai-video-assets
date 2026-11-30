@@ -133,13 +133,13 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   flex: 1;
 }
 .adm-drawer-head-title {
-  font-size: 15px;
+  font-size: clamp(12px, 0.9375vw, 15px);
   font-weight: 600;
   color: var(--adm-text-primary);
   line-height: 1.3;
 }
 .adm-drawer-head-sub {
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   color: var(--adm-text-muted);
   margin-top: 2px;
   overflow: hidden;
@@ -205,7 +205,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   align-items: center;
   gap: 8px;
   margin: 0 0 12px;
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
   font-weight: 600;
   color: var(--adm-text-primary);
 }
@@ -236,12 +236,12 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   min-width: 0;
 }
 .adm-drawer-label {
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   color: var(--adm-text-muted);
   flex: 0 0 auto;
 }
 .adm-drawer-value {
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
   color: var(--adm-text-primary);
   text-align: right;
   min-width: 0;

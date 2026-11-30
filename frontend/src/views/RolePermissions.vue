@@ -27,7 +27,7 @@
       <GridSkeleton v-if="loading" :rows="8" :cols="6" />
       <div class="adm-table-wrap">
         <el-table :data="roles" stripe style="width: 100%" empty-text="暂无角色定义">
-          <el-table-column label="角色" width="140" align="left">
+          <el-table-column label="角色" min-width="140" align="left">
             <template #default="{ row }">
               <div class="role-cell">
                 <span class="role-name">{{ row.name }}</span>
@@ -62,7 +62,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="操作" width="120" fixed="right" align="center">
+          <el-table-column label="操作" min-width="120" fixed="right" align="center">
             <template #default="{ row }">
               <div class="adm-cell-actions">
                 <el-button type="text" size="small" @click="openEdit(row)">配置</el-button>
@@ -274,17 +274,17 @@ onMounted(load)
 
 <style scoped>
 .role-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.role-name { font-size: 13.5px; font-weight: 600; color: var(--adm-text-primary); }
-.role-key { font-size: 11px; color: var(--adm-text-placeholder); font-family: ui-monospace, monospace; }
+.role-name { font-size: clamp(11.5px, 0.8438vw, 13.5px); font-weight: 600; color: var(--adm-text-primary); }
+.role-key { font-size: clamp(9px, 0.6875vw, 11px); color: var(--adm-text-placeholder); font-family: ui-monospace, monospace; }
 .adm-tag-chip.is-off { opacity: 0.4; }
 
 .perm-body { max-height: 62vh; overflow-y: auto; padding-right: 4px; }
 .perm-section { margin-bottom: 6px; }
-.perm-title { font-size: 13px; font-weight: 700; color: var(--adm-text-primary); margin: 0 0 10px; }
+.perm-title { font-size: clamp(11px, 0.8125vw, 13px); font-weight: 700; color: var(--adm-text-primary); margin: 0 0 10px; }
 .perm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; }
-.perm-sub { font-size: 11px; color: var(--adm-text-placeholder); margin-left: 4px; }
+.perm-sub { font-size: clamp(9px, 0.6875vw, 11px); color: var(--adm-text-placeholder); margin-left: 4px; }
 
 .perm-module { margin-bottom: 14px; }
 .perm-module-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
-.perm-module-title { font-size: 12.5px; font-weight: 600; color: var(--adm-text-secondary); }
+.perm-module-title { font-size: clamp(10.5px, 0.7812vw, 12.5px); font-weight: 600; color: var(--adm-text-secondary); }
 </style>

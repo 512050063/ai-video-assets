@@ -44,7 +44,7 @@
       <div class="adm-table-wrap">
         <el-table :data="pagedList" stripe style="width: 100%" empty-text="还没有创作记录，可点右上角「新增创作」">
           <!-- 封面 + 参考视频（第二行作者 + 类别） -->
-          <el-table-column label="封面" width="72" align="center">
+          <el-table-column label="封面" min-width="72" align="center">
             <template #default="{ row }">
               <div class="adm-cell-cover">
                 <img
@@ -994,8 +994,8 @@ onMounted(async () => {
 
 /* 待发布→返工/废弃：与编辑弹窗一致的创意视频卡片 + 双按钮 */
 .status-choice-body { display: flex; flex-direction: column; gap: 10px; padding: 4px 0; }
-.status-choice-label { font-size: 13px; font-weight: 600; color: var(--adm-text-regular); }
-.status-choice-tip { margin: 0; font-size: 12px; line-height: 1.6; color: var(--adm-text-secondary); }
+.status-choice-label { font-size: clamp(11px, 0.8125vw, 13px); font-weight: 600; color: var(--adm-text-regular); }
+.status-choice-tip { margin: 0; font-size: clamp(10px, 0.75vw, 12px); line-height: 1.6; color: var(--adm-text-secondary); }
 
 .char-cell { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .char-avatar { width: 48px; height: 48px; border-radius: 10px; border: 1px solid rgba(123, 163, 209, 0.2); display: block; flex-shrink: 0; background: var(--adm-panel-soft); }
@@ -1003,11 +1003,11 @@ onMounted(async () => {
 
 /* 创作时间：开始 / 完成上下两行，图标区分 */
 .prod-time-cell { display: flex; flex-direction: column; gap: 3px; width: 100%; }
-.prod-time-row { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--adm-text-secondary); }
+.prod-time-row { display: inline-flex; align-items: center; gap: 4px; font-size: clamp(9px, 0.6875vw, 11px); color: var(--adm-text-secondary); }
 .prod-time-row.is-start .el-icon { color: #409eff; }
 .prod-time-row.is-done .el-icon { color: #3da377; }
 .prod-time-row > span:first-of-type { color: var(--adm-text-tertiary); }
-.prod-time-row .adm-cell-time { font-size: 11px; }
+.prod-time-row .adm-cell-time { font-size: clamp(9px, 0.6875vw, 11px); }
 
 /* 提示词列：最多两行，溢出省略，不做悬浮提示 */
 .prompt-cell {
@@ -1017,7 +1017,7 @@ onMounted(async () => {
   overflow: hidden;
   word-break: break-word;
   line-height: 1.4;
-  font-size: 12.5px;
+  font-size: clamp(10.5px, 0.7812vw, 12.5px);
   color: var(--adm-text-secondary);
   white-space: pre-line;
 }
@@ -1057,7 +1057,7 @@ onMounted(async () => {
 }
 .complete-ref-title {
   flex-shrink: 0;
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
   font-weight: 600;
   color: var(--adm-text-primary);
   line-height: 1.35;
@@ -1072,11 +1072,11 @@ onMounted(async () => {
 .complete-field label {
   display: block;
   margin-bottom: 6px;
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
   font-weight: 600;
   color: var(--adm-text-regular);
 }
-.complete-tip { margin: 10px 0 0; font-size: 12px; color: var(--adm-text-placeholder); line-height: 1.5; }
+.complete-tip { margin: 10px 0 0; font-size: clamp(10px, 0.75vw, 12px); color: var(--adm-text-placeholder); line-height: 1.5; }
 
 /* 视频名称第二行：作者 + 类别（复刻创意灵感） */
 .idea-author { color: var(--adm-text-secondary); margin-right: 6px; }
@@ -1113,11 +1113,11 @@ onMounted(async () => {
   background: var(--adm-panel-soft, #f8fafc);
 }
 .model-selected-cover { width: 56px; height: 56px; border-radius: 6px; object-fit: cover; background: var(--adm-panel); }
-.model-selected-name { max-width: 64px; font-size: 11px; line-height: 1.3; color: var(--adm-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-selected-name { max-width: 64px; font-size: clamp(9px, 0.6875vw, 11px); line-height: 1.3; color: var(--adm-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .model-remove {
   position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; padding: 0;
   border: none; border-radius: 50%; background: #e28a8a; color: #fff;
-  font-size: 14px; line-height: 16px; cursor: pointer;
+  font-size: clamp(12px, 0.875vw, 14px); line-height: 16px; cursor: pointer;
 }
 .model-remove:hover { background: #d37272; }
 .model-add {
@@ -1125,7 +1125,7 @@ onMounted(async () => {
   min-width: 108px; min-height: 76px; padding: 8px 12px;
   border: 1px dashed var(--el-color-primary-light-5, #b3d1ee); border-radius: 8px;
   background: var(--adm-blue-bg, #eef4ff); color: var(--el-color-primary, #4a7cc4);
-  font-size: 12px; cursor: pointer;
+  font-size: clamp(10px, 0.75vw, 12px); cursor: pointer;
 }
 .model-add:hover { background: #e3eeff; }
 /* 人物模型选择弹窗：全部人物资产图片卡片 */
@@ -1141,9 +1141,9 @@ onMounted(async () => {
 .model-picker-item:hover { border-color: var(--el-color-primary-light-5, #b3d1ee); background: var(--adm-panel-soft, #f8fafc); }
 .model-picker-item.is-selected { border-color: var(--el-color-primary, #4a7cc4); background: var(--adm-blue-bg, #eef4ff); }
 .model-picker-cover { width: 96px; height: 96px; border-radius: 8px; object-fit: cover; background: var(--adm-panel-soft, #f8fafc); }
-.model-picker-name { max-width: 100%; font-size: 12px; color: var(--adm-text-regular, #303133); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.model-picker-check { position: absolute; top: 4px; right: 6px; color: var(--el-color-primary, #4a7cc4); font-size: 18px; line-height: 1; }
-.model-picker-empty { padding: 32px 0; text-align: center; color: var(--adm-text-placeholder, #a8abb2); font-size: 13px; }
+.model-picker-name { max-width: 100%; font-size: clamp(10px, 0.75vw, 12px); color: var(--adm-text-regular, #303133); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-picker-check { position: absolute; top: 4px; right: 6px; color: var(--el-color-primary, #4a7cc4); font-size: clamp(15px, 1.125vw, 18px); line-height: 1; }
+.model-picker-empty { padding: 32px 0; text-align: center; color: var(--adm-text-placeholder, #a8abb2); font-size: clamp(11px, 0.8125vw, 13px); }
 
 /* 只读项：类型 / 制作人 / 状态，横向排列在参考视频卡片内，无小标题 */
 .readonly-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
@@ -1183,7 +1183,7 @@ onMounted(async () => {
   min-width: 0;
   flex: 1;
 }
-.ref-title { flex-shrink: 0; font-size: 14px; font-weight: 600; color: var(--adm-text-primary); line-height: 1.4; }
+.ref-title { flex-shrink: 0; font-size: clamp(12px, 0.875vw, 14px); font-weight: 600; color: var(--adm-text-primary); line-height: 1.4; }
 .ref-title-link { text-decoration: none; cursor: pointer; }
 .ref-title-link:hover { text-decoration: underline; color: var(--el-color-primary); }
 .prompt-textarea { width: 100%; }

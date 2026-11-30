@@ -138,6 +138,11 @@
   --fs-title: clamp(18px, 1.4375vw, 23px);
   --icon-md: clamp(16px, 1.1875vw, 19px);
   --icon-lg: clamp(15px, 1.125vw, 18px);
+  /* 组件尺寸：Element Plus 按钮 / 输入框 / 选择器高度按视口平滑收缩，
+     大屏保持原尺寸（32/40/24px），小屏按比例收窄，避免按钮偏高显笨重。 */
+  --el-component-size: clamp(28px, 2vw, 32px);
+  --el-component-size-large: clamp(34px, 2.5vw, 40px);
+  --el-component-size-small: clamp(22px, 1.5vw, 24px);
 }
 
 /* ============================================================

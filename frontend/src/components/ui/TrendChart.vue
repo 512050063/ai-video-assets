@@ -138,7 +138,7 @@ function areaPath(values) {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 11.5px;
+  font-size: clamp(9.5px, 0.7188vw, 11.5px);
   color: var(--adm-text-secondary);
 }
 .trend-dot {
@@ -161,7 +161,7 @@ function areaPath(values) {
 .trend-grid text,
 .trend-x-label {
   fill: var(--adm-text-placeholder);
-  font-size: 9.5px;
+  font-size: clamp(8px, 0.5938vw, 9.5px);
 }
 .trend-line {
   fill: none;

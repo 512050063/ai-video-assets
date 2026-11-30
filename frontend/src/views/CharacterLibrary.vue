@@ -514,8 +514,8 @@ onUnmounted(() => {
   animation: upload-float 2.4s ease-in-out infinite;
 }
 .upload-card:hover .upload-orbit { animation-duration: 1.1s; }
-.upload-cover-title { margin-top: 12px; font-size: 15px; font-weight: 700; color: var(--adm-text-primary); }
-.upload-cover-sub { margin-top: 4px; font-size: 12px; color: var(--adm-text-secondary); }
+.upload-cover-title { margin-top: 12px; font-size: clamp(12px, 0.9375vw, 15px); font-weight: 700; color: var(--adm-text-primary); }
+.upload-cover-sub { margin-top: 4px; font-size: clamp(10px, 0.75vw, 12px); color: var(--adm-text-secondary); }
 .upload-format {
   position: absolute;
   top: 12px;
@@ -524,12 +524,12 @@ onUnmounted(() => {
   border-radius: 8px;
   background: var(--adm-surface);
   border: 1px solid var(--adm-border);
-  font-size: 10px;
+  font-size: clamp(8px, 0.625vw, 10px);
   color: var(--adm-text-placeholder);
 }
 .upload-card-body { height: 89px; box-sizing: border-box; padding: 14px; }
-.upload-card-title { display: block; font-size: 15px; line-height: 21px; font-weight: 700; color: var(--adm-text-primary); }
-.upload-card-sub { display: block; margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--adm-text-secondary); }
+.upload-card-title { display: block; font-size: clamp(12px, 0.9375vw, 15px); line-height: 21px; font-weight: 700; color: var(--adm-text-primary); }
+.upload-card-sub { display: block; margin-top: 4px; font-size: clamp(11px, 0.8125vw, 13px); line-height: 18px; color: var(--adm-text-secondary); }
 @keyframes upload-float {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-6px); }
@@ -548,7 +548,7 @@ onUnmounted(() => {
   gap: 10px;
   background: rgba(255, 255, 255, 0.92);
   color: #2e9e6b;
-  font-size: 14px;
+  font-size: clamp(12px, 0.875vw, 14px);
   font-weight: 700;
 }
 .upload-result.is-error { color: var(--el-color-danger); }
@@ -585,7 +585,7 @@ onUnmounted(() => {
   border: 1px solid rgba(255, 255, 255, 0.5);
   border-radius: 9px;
   background: transparent;
-  font-size: 11px;
+  font-size: clamp(9px, 0.6875vw, 11px);
   font-weight: 500;
   line-height: 1;
 }
@@ -595,7 +595,7 @@ onUnmounted(() => {
   border-color: rgba(255, 255, 255, 0.28);
   box-shadow: 0 2px 6px rgba(37, 99, 235, 0.24);
 }
-.badge-plain { color: #f1f5f9; font-size: 11px; line-height: 18px; font-weight: 600; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+.badge-plain { color: #f1f5f9; font-size: clamp(9px, 0.6875vw, 11px); line-height: 18px; font-weight: 600; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
 .cover-remove {
   position: absolute;
   top: 10px;
@@ -639,12 +639,12 @@ onUnmounted(() => {
   justify-content: center;
   gap: 8px;
   color: var(--adm-text-placeholder);
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
 }
 .char-body { padding: 14px; }
 .char-title-row { display: flex; align-items: center; gap: 8px; }
 .char-name {
-  font-size: 15px;
+  font-size: clamp(12px, 0.9375vw, 15px);
   font-weight: 700;
   color: var(--adm-text-primary);
   overflow: hidden;
@@ -656,7 +656,7 @@ onUnmounted(() => {
 }
 .char-desc {
   margin-top: 4px;
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
   color: var(--adm-text-secondary);
   line-height: 18px;
   height: 36px;
@@ -670,7 +670,7 @@ onUnmounted(() => {
 .desc-input { margin-top: 4px; }
 .char-item.is-editing { border-color: var(--el-color-primary); }
 .upload-name {
-  font-size: 15px;
+  font-size: clamp(12px, 0.9375vw, 15px);
   font-weight: 700;
   color: var(--adm-text-primary);
   overflow: hidden;
@@ -682,7 +682,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   margin-top: 8px;
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   color: var(--el-color-primary);
 }
 .upload-progress :deep(.el-progress) { flex: 1; }
@@ -708,8 +708,8 @@ onUnmounted(() => {
   animation: drop-pulse 1.2s ease-in-out infinite;
 }
 .drop-icon { color: var(--el-color-primary); }
-.drop-title { margin-top: 12px; font-size: 18px; font-weight: 700; color: var(--adm-text-primary); }
-.drop-sub { margin-top: 6px; font-size: 12.5px; color: var(--adm-text-secondary); }
+.drop-title { margin-top: 12px; font-size: clamp(15px, 1.125vw, 18px); font-weight: 700; color: var(--adm-text-primary); }
+.drop-sub { margin-top: 6px; font-size: clamp(10.5px, 0.7812vw, 12.5px); color: var(--adm-text-secondary); }
 @keyframes drop-pulse {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.02); }
@@ -721,8 +721,8 @@ onUnmounted(() => {
 /* 小屏封面收窄后，上传卡图标与文案同比收缩，避免图标挤占封面 */
 @media (max-width: 1366px) {
   .upload-orbit { width: 54px; height: 54px; }
-  .upload-cover-title { margin-top: 8px; font-size: 14px; }
-  .upload-cover-sub { font-size: 11px; }
+  .upload-cover-title { margin-top: 8px; font-size: clamp(12px, 0.875vw, 14px); }
+  .upload-cover-sub { font-size: clamp(9px, 0.6875vw, 11px); }
   .char-body { padding: 11px; }
   .upload-card-body { height: 80px; padding: 11px; }
   .is-uploading .char-body { height: 80px; }

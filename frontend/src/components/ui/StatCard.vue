@@ -97,7 +97,7 @@ defineEmits(['click'])
 }
 
 .adm-stat-label {
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   font-weight: 600;
   line-height: 1.3;
   color: var(--adm-text-secondary);
@@ -114,14 +114,14 @@ defineEmits(['click'])
 }
 
 .adm-stat-value {
-  font-size: 23px;
+  font-size: clamp(20px, 1.4375vw, 23px);
   font-weight: 800;
   line-height: 1.15;
   color: var(--adm-text-primary);
 }
 
 .adm-stat-sub {
-  font-size: 11px;
+  font-size: clamp(9px, 0.6875vw, 11px);
   font-weight: 500;
   line-height: 1.4;
   color: var(--adm-text-placeholder);

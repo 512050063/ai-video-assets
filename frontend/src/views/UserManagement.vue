@@ -37,7 +37,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="角色权限" width="120" align="center">
+        <el-table-column label="角色权限" min-width="120" align="center">
           <template #default="{ row }">
             <el-tooltip :content="moduleRoleDesc(row.module_role)" placement="top">
               <el-tag :type="moduleRoleType(row.module_role)" effect="light">
@@ -62,13 +62,13 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="制作" width="110" align="right">
+        <el-table-column label="制作" min-width="110" align="right">
           <template #default="{ row }">
             <span class="adm-cell-num user-assets">{{ row.production_count }} 条制作</span>
           </template>
         </el-table-column>
 
-        <el-table-column label="状态" width="88" align="center">
+        <el-table-column label="状态" min-width="88" align="center">
           <template #default="{ row }">
             <el-switch
               :model-value="row.is_active"
@@ -78,13 +78,13 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="最近登录" width="152" align="right">
+        <el-table-column label="最近登录" min-width="152" align="right">
           <template #default="{ row }">
             <span class="adm-cell-time" :title="row.last_login_at ? formatDateTime(row.last_login_at) : '从未登录'">{{ row.last_login_at ? formatDateTime(row.last_login_at) : '从未登录' }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="150" fixed="right" align="center">
+        <el-table-column label="操作" min-width="150" fixed="right" align="center">
           <template #default="{ row }">
             <div class="adm-cell-actions">
               <el-button type="text" size="small" @click="openEdit(row)">编辑</el-button>
@@ -450,7 +450,7 @@ onMounted(load)
   color: #fff;
   display: grid;
   place-items: center;
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
   font-weight: 600;
   overflow: hidden;
 }
@@ -464,7 +464,7 @@ onMounted(load)
   line-height: 1.3;
 }
 .user-assets {
-  font-size: 12.5px;
+  font-size: clamp(10.5px, 0.7812vw, 12.5px);
   color: var(--adm-text-secondary);
 }
 .contact-row {
@@ -480,7 +480,7 @@ onMounted(load)
   border-radius: 8px;
   background: var(--adm-active-bg);
   color: var(--adm-text-secondary);
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   line-height: 1.6;
 }
 .role-perm-line b {

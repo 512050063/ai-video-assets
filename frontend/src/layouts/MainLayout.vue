@@ -427,7 +427,8 @@ async function loadReminderCount() {
 
 onMounted(() => {
   // 低分辨率屏幕默认收起侧栏，把宽度让给表格内容
-  if (window.innerWidth < 1280) collapsed.value = true
+  // 1440 以下（含 1366 笔记本）折叠，多让出约 172px 给表格与图库
+  if (window.innerWidth <= 1440) collapsed.value = true
   auth.fetchMe()
   settings.load()
   perm.load()
@@ -479,7 +480,7 @@ onUnmounted(() => {
 }
 
 .adm-header-crumb {
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
   white-space: nowrap;
   padding-left: 6px;
   border-left: 1px solid var(--adm-border-dark);
@@ -528,7 +529,7 @@ onUnmounted(() => {
   border-radius: 999px;
   background: var(--adm-coral, #e05c4b);
   color: #fff;
-  font-size: 9px;
+  font-size: clamp(8px, 0.5625vw, 9px);
   font-weight: 700;
   line-height: 15px;
   text-align: center;
@@ -589,14 +590,14 @@ onUnmounted(() => {
 }
 
 .adm-brand-name {
-  font-size: 14px;
+  font-size: clamp(12px, 0.875vw, 14px);
   font-weight: 700;
   color: var(--adm-text-primary);
   white-space: nowrap;
 }
 
 .adm-brand-sub {
-  font-size: 11px;
+  font-size: clamp(9px, 0.6875vw, 11px);
   color: var(--adm-text-secondary);
   white-space: nowrap;
 }
@@ -609,7 +610,7 @@ onUnmounted(() => {
   padding: 12px 8px;
 }
 .adm-nav-group {
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   color: var(--adm-text-secondary);
   padding: 4px 12px 8px;
   white-space: nowrap;
@@ -648,7 +649,7 @@ onUnmounted(() => {
   color: #fff;
   display: grid;
   place-items: center;
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
   font-weight: 600;
   overflow: hidden;
   box-shadow: 0 2px 8px rgba(64, 158, 255, 0.28);
@@ -667,7 +668,7 @@ onUnmounted(() => {
 }
 
 .adm-user-name {
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
   color: var(--adm-text-primary);
   display: flex;
   align-items: center;
@@ -683,7 +684,7 @@ onUnmounted(() => {
 }
 
 .adm-user-sub {
-  font-size: 11px;
+  font-size: clamp(9px, 0.6875vw, 11px);
   color: var(--adm-text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -697,7 +698,7 @@ onUnmounted(() => {
   height: 16px;
   padding: 0 5px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: clamp(8px, 0.625vw, 10px);
   font-weight: 600;
   color: #b88230;
   background: #fdf6ec;
@@ -758,7 +759,7 @@ onUnmounted(() => {
   display: grid;
   place-items: center;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   font-weight: 700;
   color: var(--el-color-primary);
   background: var(--adm-active-bg);
@@ -766,14 +767,14 @@ onUnmounted(() => {
 }
 
 .help-title {
-  font-size: 13.5px;
+  font-size: clamp(11.5px, 0.8438vw, 13.5px);
   font-weight: 700;
   color: var(--adm-text-primary);
 }
 
 .help-desc {
   margin-top: 2px;
-  font-size: 12.5px;
+  font-size: clamp(10.5px, 0.7812vw, 12.5px);
   line-height: 1.6;
   color: var(--adm-text-secondary);
 }

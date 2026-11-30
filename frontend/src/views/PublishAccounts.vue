@@ -48,7 +48,7 @@
       <GridSkeleton v-if="loading" :rows="8" :cols="6" />
       <div class="adm-table-wrap">
         <el-table :data="pagedList" stripe style="width: 100%">
-          <el-table-column label="头像" width="72" align="center">
+          <el-table-column label="头像" min-width="72" align="center">
             <template #default="{ row }">
               <div class="adm-cell-cover">
                 <el-image
@@ -1005,13 +1005,13 @@ onUnmounted(() => {
 .account-name-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .account-id-line { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .account-id-text {
-  font-size: 11px;
+  font-size: clamp(9px, 0.6875vw, 11px);
   color: var(--adm-text-placeholder);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.copy-id-btn { padding: 2px; height: auto; font-size: 12px; color: var(--adm-text-secondary); }
+.copy-id-btn { padding: 2px; height: auto; font-size: clamp(10px, 0.75vw, 12px); color: var(--adm-text-secondary); }
 .copy-id-btn:hover { color: var(--el-color-primary); }
 .login-status-tag { cursor: pointer; min-width: 44px; }
 /* 账号数据：数值后跟轻量增减标签（红涨绿跌），与数字基线对齐，避免悬浮角标的杂乱感 */
@@ -1025,7 +1025,7 @@ onUnmounted(() => {
   height: 16px;
   padding: 0 5px;
   border-radius: 4px;
-  font-size: 10px;
+  font-size: clamp(8px, 0.625vw, 10px);
   line-height: 1;
   font-weight: 600;
   white-space: nowrap;
@@ -1079,7 +1079,7 @@ onUnmounted(() => {
   word-break: break-word;
   line-height: 1.45;
   min-height: 20px;
-  font-size: 12.5px;
+  font-size: clamp(10.5px, 0.7812vw, 12.5px);
   color: var(--adm-text-primary);
   cursor: text;
   transition: color 0.15s ease;
@@ -1089,7 +1089,7 @@ onUnmounted(() => {
 .note-input :deep(.el-textarea__inner) {
   padding: 5px 7px;
   line-height: 1.45;
-  font-size: 12.5px;
+  font-size: clamp(10.5px, 0.7812vw, 12.5px);
   min-height: 44px !important;
   box-shadow: 0 0 0 1px var(--el-color-primary) inset;
 }
@@ -1121,17 +1121,17 @@ onUnmounted(() => {
   cursor: zoom-in;
 }
 .remote-qr-ready {
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   color: var(--el-color-success);
   text-align: center;
 }
 .remote-qr-loading-sub {
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   color: var(--adm-text-secondary, #94a3b8);
 }
 .remote-qr-warning {
   max-width: 320px;
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   line-height: 1.6;
   color: var(--el-color-warning);
   text-align: center;
@@ -1144,12 +1144,12 @@ onUnmounted(() => {
   justify-content: center;
   gap: 10px;
   color: var(--adm-text-secondary);
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
 }
-.remote-qr-status { font-size: 13px; color: var(--adm-text-main, #334155); }
+.remote-qr-status { font-size: clamp(11px, 0.8125vw, 13px); color: var(--adm-text-main, #334155); }
 .adm-cell-num.is-syncing {
   color: #b8860b;
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   font-weight: 400;
   animation: sync-pulse 1.4s ease-in-out infinite;
 }
@@ -1159,7 +1159,7 @@ onUnmounted(() => {
 }
 .remote-qr-hint {
   max-width: 340px;
-  font-size: 12.5px;
+  font-size: clamp(10.5px, 0.7812vw, 12.5px);
   line-height: 1.6;
   color: var(--adm-text-secondary);
   text-align: center;
@@ -1175,7 +1175,7 @@ onUnmounted(() => {
 }
 .snapshot-dialog .snapshot-sub {
   margin-bottom: 12px;
-  font-size: 12.5px;
+  font-size: clamp(10.5px, 0.7812vw, 12.5px);
   color: var(--adm-text-secondary);
   line-height: 1.6;
 }
@@ -1188,7 +1188,7 @@ onUnmounted(() => {
 }
 .manual-form { padding: 4px 6px 8px; }
 .scan-body { display: flex; flex-direction: column; gap: 12px; }
-.scan-tip { font-size: 12.5px; color: var(--adm-text-secondary); line-height: 1.6; }
+.scan-tip { font-size: clamp(10.5px, 0.7812vw, 12.5px); color: var(--adm-text-secondary); line-height: 1.6; }
 .scan-video-wrap {
   position: relative;
   width: 100%;
@@ -1211,7 +1211,7 @@ onUnmounted(() => {
   justify-content: center;
   gap: 8px;
   color: #8a94a6;
-  font-size: 12.5px;
+  font-size: clamp(10.5px, 0.7812vw, 12.5px);
 }
 .scan-corner {
   position: absolute;
@@ -1219,17 +1219,17 @@ onUnmounted(() => {
   right: 10px;
   background: rgba(16, 185, 129, 0.92);
   color: #fff;
-  font-size: 11.5px;
+  font-size: clamp(9.5px, 0.7188vw, 11.5px);
   padding: 3px 9px;
   border-radius: 12px;
 }
 .scan-actions { display: flex; align-items: center; gap: 10px; }
-.scan-or { font-size: 12px; color: var(--adm-text-placeholder); }
+.scan-or { font-size: clamp(10px, 0.75vw, 12px); color: var(--adm-text-placeholder); }
 .scan-result {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: clamp(10.5px, 0.7812vw, 12.5px);
   color: var(--el-color-success);
 }
 </style>

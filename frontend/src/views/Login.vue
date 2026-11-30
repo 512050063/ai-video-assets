@@ -548,7 +548,7 @@ async function submit() {
   z-index: 0;
   pointer-events: none;
   color: rgba(37, 99, 235, 0.22);
-  font-size: 44px;
+  font-size: clamp(41px, 2.75vw, 44px);
   font-weight: 800;
   line-height: 1;
   text-shadow: 0 18px 38px rgba(59, 130, 246, 0.14);
@@ -760,7 +760,7 @@ async function submit() {
 
 .login-card :deep(.el-checkbox__label) {
   padding-left: 7px;
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
   color: #64748b;
 }
 
@@ -772,7 +772,7 @@ async function submit() {
 }
 
 .login-forget-link {
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
   color: #4f46e5;
   cursor: pointer;
   user-select: none;
@@ -791,7 +791,7 @@ async function submit() {
 }
 
 .forgot-body {
-  font-size: 13.5px;
+  font-size: clamp(11.5px, 0.8438vw, 13.5px);
   line-height: 1.8;
   color: #475569;
 }
@@ -815,7 +815,7 @@ async function submit() {
   background: #eef2ff;
   color: #4338ca;
   font-family: Consolas, Menlo, monospace;
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
 }
 
 /* ===== Logo ===== */
@@ -885,7 +885,7 @@ async function submit() {
   background: linear-gradient(90deg, rgba(255, 255, 255, 0.22), rgba(219, 234, 254, 0.55), rgba(255, 255, 255, 0.22));
   background-size: 220% 100%;
   color: #64748b;
-  font-size: 18px;
+  font-size: clamp(15px, 1.125vw, 18px);
   animation: loginRiseIn 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards, loginTextBgSweep 7s ease-in-out infinite;
   white-space: nowrap;
 }
@@ -941,14 +941,14 @@ async function submit() {
 
 .login-feature h3 {
   color: #1e293b;
-  font-size: 17px;
+  font-size: clamp(14px, 1.0625vw, 17px);
   line-height: 24px;
   font-weight: 700;
 }
 
 .login-feature p {
   color: #64748b;
-  font-size: 13.5px;
+  font-size: clamp(11.5px, 0.8438vw, 13.5px);
   line-height: 20px;
 }
 
@@ -1069,7 +1069,7 @@ async function submit() {
 .login-foot-note {
   margin-top: 18px;
   text-align: center;
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   color: #94a3b8;
 }
 

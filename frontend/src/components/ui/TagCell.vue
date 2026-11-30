@@ -124,7 +124,7 @@ watch(() => props.maxLines, () => nextTick(recalc))
 .tag-cell-tip-item {
   padding: 1px 6px;
   border-radius: 4px;
-  font-size: 11.5px;
+  font-size: clamp(9.5px, 0.7188vw, 11.5px);
   line-height: 18px;
   color: #fff;
   background: rgba(255, 255, 255, 0.14);

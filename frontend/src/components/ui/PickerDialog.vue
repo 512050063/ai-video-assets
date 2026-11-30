@@ -154,7 +154,7 @@ function confirm() {
   align-items: center;
   justify-content: center;
   color: var(--adm-text-placeholder);
-  font-size: 11px;
+  font-size: clamp(9px, 0.6875vw, 11px);
 }
 .picker-text {
   min-width: 0;
@@ -164,14 +164,14 @@ function confirm() {
   gap: 2px;
 }
 .picker-title {
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
   color: var(--adm-text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .picker-sub {
-  font-size: 11.5px;
+  font-size: clamp(9.5px, 0.7188vw, 11.5px);
   color: var(--adm-text-placeholder);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -188,6 +188,6 @@ function confirm() {
   gap: 8px;
   padding: 30px 0;
   color: var(--adm-text-placeholder);
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
 }
 </style>

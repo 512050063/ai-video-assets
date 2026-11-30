@@ -273,7 +273,7 @@ function removeItem(idx) {
   justify-content: center;
   gap: 2px;
   color: #fff;
-  font-size: 11px;
+  font-size: clamp(9px, 0.6875vw, 11px);
   font-weight: 600;
   background: rgba(0, 0, 0, 0.46);
   opacity: 0;
@@ -350,7 +350,7 @@ function removeItem(idx) {
   place-items: center;
   border-radius: 14px;
   color: var(--el-color-primary);
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
   font-weight: 700;
   background: var(--adm-active-bg);
   pointer-events: none;
@@ -360,7 +360,7 @@ function removeItem(idx) {
   flex-direction: column;
   gap: 4px;
   color: var(--adm-text-secondary);
-  font-size: 11px;
+  font-size: clamp(9px, 0.6875vw, 11px);
   font-weight: 600;
   border-style: dashed;
   border-color: var(--adm-border-deep);
@@ -401,7 +401,7 @@ function removeItem(idx) {
 
 .adm-uploader-tip {
   margin: 0;
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   line-height: 1.5;
   color: var(--adm-text-secondary);
 }

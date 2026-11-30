@@ -181,7 +181,7 @@ watch(
   flex: 1;
 }
 .reminder-title {
-  font-size: 13.5px;
+  font-size: clamp(11.5px, 0.8438vw, 13.5px);
   font-weight: 700;
   color: var(--adm-text-primary);
   display: flex;
@@ -189,7 +189,7 @@ watch(
   gap: 8px;
 }
 .reminder-platform {
-  font-size: 11px;
+  font-size: clamp(9px, 0.6875vw, 11px);
   font-weight: 400;
   color: var(--adm-text-secondary);
 }
@@ -198,7 +198,7 @@ watch(
   align-items: center;
   gap: 8px;
   margin-top: 3px;
-  font-size: 11.5px;
+  font-size: clamp(9.5px, 0.7188vw, 11.5px);
   color: var(--adm-text-secondary);
 }
 .reminder-chip {
@@ -217,7 +217,7 @@ watch(
 }
 .reminder-reason {
   margin-top: 3px;
-  font-size: 11.5px;
+  font-size: clamp(9.5px, 0.7188vw, 11.5px);
   color: var(--adm-state-warning-fg, #b88230);
 }
 .reminder-item.is-offline .reminder-reason {
@@ -233,6 +233,6 @@ watch(
   gap: 10px;
   padding: 36px 0;
   color: var(--adm-text-placeholder);
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
 }
 </style>

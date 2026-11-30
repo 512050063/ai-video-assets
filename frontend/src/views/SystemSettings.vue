@@ -229,22 +229,22 @@
         </div>
         <div class="log-table-wrap">
           <el-table :data="logs" stripe size="small" v-loading="logLoading" empty-text="暂无操作日志">
-            <el-table-column label="操作时间" width="160" align="right">
+            <el-table-column label="操作时间" min-width="160" align="right">
               <template #default="{ row }">
                 <span class="adm-cell-time">{{ row.created_at }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="操作人" width="120" align="center">
+            <el-table-column label="操作人" min-width="120" align="center">
               <template #default="{ row }">
                 <span class="adm-cell-text">{{ row.username }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="模块" width="110" align="center">
+            <el-table-column label="模块" min-width="110" align="center">
               <template #default="{ row }">
                 <el-tag size="small" effect="plain">{{ row.module }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="80" align="center">
+            <el-table-column label="操作" min-width="80" align="center">
               <template #default="{ row }">
                 <span class="log-action" :class="`is-${row.action}`">{{ row.action }}</span>
               </template>
@@ -259,7 +259,7 @@
                 <span class="log-summary">{{ row.summary }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="结果" width="80" align="center">
+            <el-table-column label="结果" min-width="80" align="center">
               <template #default="{ row }">
                 <span class="log-status" :class="{ 'is-fail': row.status_code >= 400 }">
                   {{ row.status_code >= 400 ? '失败' : '成功' }}
@@ -692,7 +692,7 @@ onMounted(load)
 }
 
 .settings-tabs :deep(.el-tabs__item) {
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
 }
 
 .option-toolbar {
@@ -726,7 +726,7 @@ onMounted(load)
   border-radius: 8px;
   background: transparent;
   color: var(--adm-text-secondary);
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   cursor: pointer;
   transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
@@ -754,7 +754,7 @@ onMounted(load)
   color: var(--adm-text-secondary);
 }
 .auto-update-rules li {
-  font-size: 11px;
+  font-size: clamp(9px, 0.6875vw, 11px);
   line-height: 1.5;
 }
 .auto-update-rules li::marker {
@@ -782,7 +782,7 @@ onMounted(load)
 .vote-tip {
   width: 100%;
   margin-top: 6px;
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   color: var(--adm-text-secondary);
   line-height: 1.6;
 }
@@ -833,13 +833,13 @@ onMounted(load)
 }
 
 .option-empty {
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   color: var(--adm-text-placeholder);
   padding: 8px 0;
 }
 
 .display-mode-label {
-  font-size: 12.5px;
+  font-size: clamp(10.5px, 0.7812vw, 12.5px);
   color: var(--adm-text-secondary);
   white-space: nowrap;
 }
@@ -883,12 +883,12 @@ onMounted(load)
 }
 
 .settings-title {
-  font-size: 15px;
+  font-size: clamp(12px, 0.9375vw, 15px);
   font-weight: 700;
   color: var(--adm-text-primary);
 }
 .settings-desc {
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   color: var(--adm-text-secondary);
   margin-top: 1px;
 }
@@ -918,11 +918,11 @@ onMounted(load)
   border-bottom: none;
 }
 .switch-label {
-  font-size: 13.5px;
+  font-size: clamp(11.5px, 0.8438vw, 13.5px);
   color: var(--adm-text-primary);
 }
 .switch-desc {
-  font-size: 11.5px;
+  font-size: clamp(9.5px, 0.7188vw, 11.5px);
   color: var(--adm-text-secondary);
   margin-top: 2px;
   line-height: 1.5;
@@ -932,7 +932,7 @@ onMounted(load)
   margin-bottom: 14px;
 }
 .settings-card :deep(.el-form-item__label) {
-  font-size: 12.5px;
+  font-size: clamp(10.5px, 0.7812vw, 12.5px);
   color: var(--adm-text-secondary);
   padding-bottom: 4px;
   line-height: 1.4;
@@ -955,10 +955,10 @@ onMounted(load)
 }
 .page-size-select :deep(.el-select__wrapper) {
   min-height: 26px;
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
 }
 .log-action {
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   font-weight: 600;
   color: var(--adm-text-regular);
 }
@@ -967,13 +967,13 @@ onMounted(load)
 .log-action.is-编辑 { color: var(--el-color-primary); }
 .log-summary {
   display: block;
-  font-size: 13px;
+  font-size: clamp(11px, 0.8125vw, 13px);
   color: var(--adm-text-primary);
   line-height: 1.5;
 }
 .log-status {
   font-variant-numeric: tabular-nums;
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   font-weight: 600;
   color: var(--adm-mint);
 }

@@ -145,7 +145,7 @@ function go(p) {
   gap: 10px;
   flex: 0 0 auto;
   min-width: 0;
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   line-height: 18px;
   color: var(--adm-text-secondary);
 }
@@ -163,7 +163,7 @@ function go(p) {
   border-radius: 8px;
   color: var(--adm-text-regular);
   background: var(--adm-panel-strong);
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   line-height: 1;
   cursor: pointer;
   appearance: none;
@@ -192,7 +192,7 @@ function go(p) {
   border: 1px solid var(--adm-border-dark);
   border-radius: 8px;
   cursor: pointer;
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   font-weight: 600;
   line-height: 1;
   color: var(--adm-text-regular);
@@ -234,7 +234,7 @@ function go(p) {
   justify-content: center;
   min-width: 20px;
   height: 28px;
-  font-size: 12px;
+  font-size: clamp(10px, 0.75vw, 12px);
   color: var(--adm-text-placeholder);
 }
 
