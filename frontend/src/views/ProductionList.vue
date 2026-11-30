@@ -226,8 +226,17 @@
             <el-form-item label="类型" required>
               <el-select v-model="create.form.category_id" placeholder="选择视频分类" clearable filterable style="width: 100%">
                 <el-option v-for="c in settings.categoryOptions" :key="c.id" :label="c.name" :value="c.id">
-                  <OptionBadge :name="c.name" :color="c.color" :image="c.image" :display="c.display" />
+                  <OptionBadge :name="c.name" :color="c.color" :image="c.image" display="full" />
                 </el-option>
+                <!-- 已选文本框同样显示图标 + 文字 -->
+                <template #label="{ label }">
+                  <OptionBadge
+                    :name="label"
+                    :color="categoryOptionByName(label)?.color"
+                    :image="categoryOptionByName(label)?.image"
+                    display="full"
+                  />
+                </template>
               </el-select>
             </el-form-item>
           </section>
@@ -243,7 +252,18 @@
                 style="width: 100%"
                 placeholder="选择人物模型（可多选）"
               >
-                <el-option v-for="a in characterOptions" :key="a.id" :label="a.name" :value="a.id" />
+                <el-option v-for="a in characterOptions" :key="a.id" :label="a.name" :value="a.id">
+                  <span class="create-char-option">
+                    <img :src="characterCover(a)" class="create-char-thumb" alt="" />
+                    <span>{{ a.name }}</span>
+                  </span>
+                </el-option>
+                <template #label="{ value, label }">
+                  <span class="create-char-option">
+                    <img :src="characterCover(characterById(value))" class="create-char-thumb" alt="" />
+                    <span>{{ label }}</span>
+                  </span>
+                </template>
               </el-select>
             </el-form-item>
             <el-form-item label="创作平台" required>
@@ -657,6 +677,15 @@ function categoryName(id) {
   if (!id) return ''
   const c = settings.categoryOptions.find((x) => x.id === id)
   return c ? c.name : ''
+}
+
+// 下拉已选项要显示图标 + 文字，按名称回查配置的图标信息
+function categoryOptionByName(name) {
+  return settings.categoryOptions.find((x) => x.name === name) || {}
+}
+
+function characterById(id) {
+  return characterOptions.value.find((x) => x.id === id) || {}
 }
 
 // 区分「由参考视频创建」与「新增创作（无参考视频）」
@@ -1188,4 +1217,20 @@ onMounted(async () => {
 .ref-title-link { text-decoration: none; cursor: pointer; }
 .ref-title-link:hover { text-decoration: underline; color: var(--el-color-primary); }
 .prompt-textarea { width: 100%; }
+/* 新增创作弹窗：类别 / 人物模型下拉，选项与已选标签统一「图标 + 文字」 */
+.create-char-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.create-char-thumb {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  object-fit: cover;
+  background: var(--el-fill-color-light);
+}
 </style>

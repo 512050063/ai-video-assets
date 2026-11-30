@@ -63,13 +63,6 @@
 
     <el-card shadow="never" class="adm-card adm-card--table" :class="{ 'is-loading': loading }">
       <GridSkeleton v-if="loading" :rows="8" :cols="6" />
-      <template #header>
-        <div class="table-head">
-          <span class="adm-section-title">已发布视频</span>
-          <el-button size="small" :icon="EditPen" @click="openManualImport">手动导入</el-button>
-        </div>
-      </template>
-
       <div class="adm-table-wrap">
         <el-table :data="pagedItems" stripe style="width: 100%" empty-text="还没有已发布的视频">
           <el-table-column label="视频名称" min-width="190" align="left">
@@ -185,69 +178,10 @@
       <AppPagination v-model:page="page" :total="items.length" v-model:page-size="PAGE_SIZE" />
     </el-card>
 
-    <!-- 手动导入：隐藏 / 仅自己可见作品无法自动采集，手工录入 -->
-    <el-dialog v-model="manual.visible" width="min(560px, 52vw)" class="adm-dialog-detail manual-dialog" :close-on-click-modal="false">
-      <template #header>
-        <DialogHeader
-          :icon="EditPen"
-          title="手动导入视频"
-          sub="隐藏 / 仅自己可见作品不在公开列表，在此手工录入后直接写入数据表格"
-          tone="coral"
-        />
-      </template>
-      <div class="manual-body">
-        <el-form label-width="88px" label-position="right">
-          <el-form-item label="视频名称">
-            <el-input v-model="manual.form.title" placeholder="抖音作品标题" maxlength="200" />
-          </el-form-item>
-          <el-form-item label="封面截图">
-            <ImageUploader
-              :src="manual.form.cover"
-              mode="single"
-              shape="square"
-              :size="72"
-              tip="上传作品封面截图"
-              @update:src="(v) => (manual.form.cover = v)"
-            />
-          </el-form-item>
-          <el-form-item label="话题标签">
-            <el-input v-model="manual.tagsText" placeholder="多个标签用逗号分隔，如：穿搭,日常" />
-          </el-form-item>
-          <el-form-item label="视频数据">
-            <div class="manual-metrics">
-              <label>播放<el-input-number v-model="manual.form.plays" :min="0" :controls="false" /></label>
-              <label>点赞<el-input-number v-model="manual.form.likes" :min="0" :controls="false" /></label>
-              <label>评论<el-input-number v-model="manual.form.comments" :min="0" :controls="false" /></label>
-              <label>收藏<el-input-number v-model="manual.form.collects" :min="0" :controls="false" /></label>
-              <label>转发<el-input-number v-model="manual.form.shares" :min="0" :controls="false" /></label>
-            </div>
-          </el-form-item>
-          <el-form-item label="状态">
-            <el-select v-model="manual.form.data_status" style="width: 100%">
-              <el-option v-for="s in DATA_STATUS_OPTIONS" :key="s.value" :value="s.value" :label="s.label" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="发布时间">
-            <el-date-picker
-              v-model="manual.publishDate"
-              type="datetime"
-              placeholder="选择发布时间"
-              style="width: 100%"
-              value-format="x"
-            />
-          </el-form-item>
-        </el-form>
-      </div>
-      <template #footer>
-        <el-button @click="manual.visible = false">取消</el-button>
-        <el-button type="primary" :loading="manual.saving" @click="saveManualImport">导入</el-button>
-      </template>
-    </el-dialog>
-
-    <!-- 作品数据详情 / 编辑弹窗：默认只读，进入编辑态后才可修改 -->
+    <!-- 作品数据详情弹窗：数据来自账号采集，仅「补充指标」可编辑 -->
     <el-dialog
       v-model="record.visible"
-      :width="record.mode === 'edit' ? 'min(800px, 56vw)' : 'min(760px, 56vw)'"
+      width="min(760px, 56vw)"
       class="adm-dialog-detail record-dialog"
       :close-on-click-modal="false"
       destroy-on-close
@@ -255,148 +189,67 @@
       <template #header>
         <DialogHeader
           :icon="TrendCharts"
-          :title="record.mode === 'edit' ? (record.row?.stat_id ? '编辑作品数据' : '录入作品数据') : '作品数据详情'"
-          :sub="record.mode === 'edit' ? '编辑后保存为新快照，按时间留痕可追踪增长' : '上方为平台采集数据，下方为手工补充指标；点「编辑」可修改'"
+          title="作品数据详情"
+          sub="数据来自账号采集；仅「补充指标」可手工填写，点「编辑」后可修改"
           tone="coral"
         />
       </template>
 
-      <template v-if="record.mode === 'view'">
-        <!-- 作品信息：与其他弹窗一致的三行结构（标题 / 标签 / 创作者·类型·状态·时间） -->
-        <div class="rec-head">
-          <img v-if="record.row?.cover" :src="record.row.cover" class="rec-cover" alt="" />
-          <img v-else src="/placeholder.svg" class="rec-cover is-empty" alt="" />
-          <div class="rec-head-main">
-            <div class="rec-head-title">{{ record.row?.title || '未命名作品' }}</div>
-            <!-- 第二行：话题标签，单行溢出显示 +N，悬浮查看全部 -->
-            <div class="rec-head-tags">
-              <TagCell :tags="record.form.tags || []" :max-lines="1" />
-            </div>
-            <!-- 第三行：@创作者 + 视频类型 + 状态标签 + 发布时间 -->
-            <div class="rec-head-meta">
-              <span class="rec-meta-author">@{{ record.row?.owner_name || '未配置' }}</span>
-              <span class="rec-meta-type" :class="{ 'is-empty': !record.form.video_type }">
-                {{ record.form.video_type || '未设置类型' }}
-              </span>
-              <span class="pub-status-tag" :class="record.row?.data_status === '隐藏' ? 'is-hidden' : 'is-normal'">
-                <i class="pub-status-dot" />{{ record.row?.data_status === '隐藏' ? '隐藏' : '正常' }}
-              </span>
-              <span class="rec-meta-time">{{ formatDateTime(record.row?.published_at, '暂无发布时间') }}</span>
-            </div>
+      <!-- 作品信息三行：标题 / 话题标签（溢出管理） / 账号·类型·状态·时间 -->
+      <div class="rec-head">
+        <img v-if="record.row?.cover" :src="record.row.cover" class="rec-cover" alt="" />
+        <img v-else src="/placeholder.svg" class="rec-cover is-empty" alt="" />
+        <div class="rec-head-main">
+          <div class="rec-head-title">{{ record.row?.title || '未命名作品' }}</div>
+          <div class="rec-head-tags">
+            <TagCell :tags="record.form.tags || []" :max-lines="1" />
+          </div>
+          <div class="rec-head-meta">
+            <span class="rec-meta-author" :title="detailAccountName(record.row)">@{{ detailAccountName(record.row) }}</span>
+            <span class="rec-meta-type" :class="{ 'is-empty': !record.form.video_type }">
+              {{ record.form.video_type || '未设置类型' }}
+            </span>
+            <span class="pub-status-tag" :class="record.row?.data_status === '隐藏' ? 'is-hidden' : 'is-normal'">
+              <i class="pub-status-dot" />{{ record.row?.data_status === '隐藏' ? '隐藏' : '正常' }}
+            </span>
+            <span class="rec-meta-time">{{ formatDateTime(record.row?.published_at, '暂无发布时间') }}</span>
           </div>
         </div>
-        <div class="rec-section-title"><span class="rec-title-mark" />平台采集数据</div>
-        <div class="rec-grid">
-          <div v-for="f in BASE_FIELDS" :key="f.key" class="rec-cell">
-            <div class="rec-label">{{ f.label }}</div>
-            <div class="rec-value rec-value--num">
-              {{ f.key === 'duration' ? formatDuration(record.form.duration) : formatCount(record.form[f.key]) }}
-            </div>
-          </div>
-        </div>
-        <div class="rec-section-title"><span class="rec-title-mark" />补充指标 <span class="rec-hint">手工填写</span></div>
-        <div class="rec-grid">
-          <div v-for="f in MANUAL_FIELDS" :key="f.key" class="rec-cell">
-            <div class="rec-label">{{ f.label }}</div>
-            <div class="rec-value rec-value--num" :class="{ 'is-empty': record.form[f.key] == null }">
-              {{ record.form[f.key] == null ? '—' : record.form[f.key] + f.unit }}
-            </div>
-          </div>
-        </div>
-      </template>
+      </div>
 
-      <template v-else>
-        <el-form label-width="104px" label-position="right">
-          <div class="rec-section-title"><span class="rec-title-mark" />作品信息 <span class="rec-hint">发布视频自身，不涉及参考视频</span></div>
-          <el-row :gutter="12">
-            <el-col :span="12">
-              <el-form-item label="视频类型">
-                <el-input v-model="record.form.video_type" placeholder="如：口播 / 剧情 / 混剪" maxlength="50" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="24">
-              <el-form-item label="话题标签">
-                <el-input v-model="record.tagsText" placeholder="多个标签用逗号分隔，如：穿搭,日常" />
-              </el-form-item>
-            </el-col>
-          </el-row>
-          <div class="rec-section-title"><span class="rec-title-mark" />平台采集数据</div>
-          <el-row :gutter="12">
-            <el-col v-for="f in BASE_FIELDS" :key="f.key" :span="12">
-              <el-form-item :label="f.label">
-                <div class="rec-input-unit">
-                  <el-input-number
-                    v-model="record.form[f.key]"
-                    :min="0"
-                    :precision="f.key === 'duration' ? 2 : 0"
-                    :controls="false"
-                    style="width: 100%"
-                  />
-                  <span v-if="f.key === 'duration'" class="rec-unit">秒</span>
-                </div>
-              </el-form-item>
-            </el-col>
-          </el-row>
-          <div class="rec-section-title"><span class="rec-title-mark" />补充指标 <span class="rec-hint">手工填写</span></div>
-          <el-row :gutter="12">
-            <el-col v-for="f in MANUAL_FIELDS" :key="f.key" :span="12">
-              <el-form-item :label="f.label">
-                <div class="rec-input-unit">
-                  <el-input-number
-                    v-model="record.form[f.key]"
-                    :min="0"
-                    :max="f.unit === '%' ? 100 : 999"
-                    :precision="2"
-                    :controls="false"
-                    style="width: 100%"
-                  />
-                  <span class="rec-unit">{{ f.unit }}</span>
-                </div>
-              </el-form-item>
-            </el-col>
-          </el-row>
-          <div class="rec-section-title"><span class="rec-title-mark" />记录信息</div>
-          <el-row :gutter="12">
-            <el-col :span="12">
-              <el-form-item label="状态">
-                <el-select v-model="record.form.data_status" style="width: 100%">
-                  <el-option v-for="st in DATA_STATUS_OPTIONS" :key="st.value" :value="st.value" :label="st.label" />
-                </el-select>
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="发布账号">
-                <el-select v-model="record.form.account" placeholder="选填，在「发布账号」模块维护" clearable filterable allow-create style="width: 100%">
-                  <el-option
-                    v-for="a in publishAccounts"
-                    :key="a.id"
-                    :label="accountLabel(a)"
-                    :value="a.name"
-                  >
-                    <div class="account-option">
-                      <img v-if="a.avatar" :src="a.avatar" alt="" class="account-option-avatar" />
-                      <span class="account-option-name">{{ a.name }}</span>
-                      <span v-if="a.platform || a.account_id" class="account-option-meta">
-                        {{ [a.platform, a.account_id].filter(Boolean).join(' · ') }}
-                      </span>
-                    </div>
-                  </el-option>
-                </el-select>
-              </el-form-item>
-            </el-col>
-            <el-col :span="24">
-              <el-form-item label="采集时间">
-                <el-date-picker
-                  v-model="record.form.recorded_at"
-                  type="datetime"
-                  placeholder="默认当前时间"
-                  style="width: 100%"
-                />
-              </el-form-item>
-            </el-col>
-          </el-row>
-        </el-form>
-      </template>
+      <div class="rec-section-title"><span class="rec-title-mark" />平台采集数据</div>
+      <div class="rec-grid">
+        <div v-for="f in BASE_FIELDS" :key="f.key" class="rec-cell">
+          <div class="rec-label">{{ f.label }}</div>
+          <div class="rec-value rec-value--num">
+            {{ f.key === 'duration' ? formatDuration(record.form.duration) : formatCount(record.form[f.key]) }}
+          </div>
+        </div>
+      </div>
+
+      <div class="rec-section-title">
+        <span class="rec-title-mark" />补充指标
+        <span class="rec-hint">{{ record.mode === 'edit' ? '仅此项可修改' : '手工填写' }}</span>
+      </div>
+      <div class="rec-grid" :class="{ 'is-editing': record.mode === 'edit' }">
+        <div v-for="f in MANUAL_FIELDS" :key="f.key" class="rec-cell">
+          <div class="rec-label">{{ f.label }}</div>
+          <div v-if="record.mode === 'view'" class="rec-value rec-value--num" :class="{ 'is-empty': record.form[f.key] == null }">
+            {{ record.form[f.key] == null ? '—' : record.form[f.key] + f.unit }}
+          </div>
+          <div v-else class="rec-input-unit">
+            <el-input-number
+              v-model="record.form[f.key]"
+              :min="0"
+              :max="f.unit === '%' ? 100 : 999"
+              :precision="2"
+              :controls="false"
+              style="width: 100%"
+            />
+            <span class="rec-unit">{{ f.unit }}</span>
+          </div>
+        </div>
+      </div>
 
       <template #footer>
         <template v-if="record.mode === 'view'">
@@ -663,7 +516,6 @@ import PageHeader from '../components/PageHeader.vue'
 import AppPagination from '../components/ui/AppPagination.vue'
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue'
 import DialogHeader from '../components/ui/DialogHeader.vue'
-import ImageUploader from '../components/ui/ImageUploader.vue'
 import OptionBadge from '../components/ui/OptionBadge.vue'
 import SocialIcon from '../components/ui/SocialIcon.vue'
 import StatCard from '../components/ui/StatCard.vue'
@@ -767,15 +619,6 @@ const matchDialog = reactive({
   loading: false, saving: false, unmatching: false, keyword: '', options: []
 })
 
-// 手动导入：隐藏 / 仅自己可见作品
-const manual = reactive({
-  visible: false,
-  saving: false,
-  tagsText: '',
-  publishDate: null,
-  form: { title: '', cover: '', tags: [], plays: 0, likes: 0, comments: 0, collects: 0, shares: 0, data_status: '正常' }
-})
-
 // 已勾选的采集作品
 const selectedAutoVideos = computed(() => auto.videos.filter((_, i) => auto.checked[i]))
 
@@ -830,6 +673,11 @@ const pagedItems = computed(() => {
 function accountLabel(a) {
   const extra = [a.platform, a.account_id].filter(Boolean).join(' · ')
   return extra ? `${a.name}（${extra}）` : a.name
+}
+
+// 详情弹窗第三行展示发布账号名称，不再展示创作者（归属人）
+function detailAccountName(row) {
+  return row?.publish_account_name || row?.account || '未配置账号'
 }
 
 async function load(isRetry = false) {
@@ -919,55 +767,30 @@ function openRecord(row) {
 }
 
 function startEdit() {
-  record.snapshot = { ...record.form, tags: [...(record.form.tags || [])] }
-  record.snapshotTagsText = record.tagsText
+  // 只允许修改补充指标，其余数据均来自账号采集，快照只记录这 6 个字段
+  record.snapshot = Object.fromEntries(MANUAL_FIELDS.map((f) => [f.key, record.form[f.key]]))
   record.mode = 'edit'
 }
 
 function cancelEdit() {
-  record.form = { ...record.snapshot }
-  record.tagsText = record.snapshotTagsText
+  for (const f of MANUAL_FIELDS) record.form[f.key] = record.snapshot[f.key]
   record.mode = 'view'
 }
 
 async function saveRecord() {
   record.saving = true
   try {
-    const { data_status: status, ...rest } = record.form
-    const tags = record.tagsText
-      .split(/[,，]/)
-      .map((t) => t.trim().replace(/^#/, ''))
-      .filter(Boolean)
-    const statFields = { ...rest, video_type: (rest.video_type || '').trim(), tags, duration: rest.duration }
-    const isImport = !!record.row?.import_id
-    if (isImport && record.row.stat_id) {
-      // 采集行已关联创作记录：改快照，后端同步回采集行
+    const statFields = Object.fromEntries(MANUAL_FIELDS.map((f) => [f.key, record.form[f.key]]))
+    if (record.row?.stat_id) {
+      // 快照记录：后端同步回关联的采集行
       await api.put(`/publish-stats/${record.row.stat_id}`, statFields)
-    } else if (isImport) {
-      // 采集行尚未配置：直接改这行数据
-      await api.put(`/publish-stats/imports/${record.row.import_id}`, {
-        ...statFields,
-        account_name: statFields.account || ''
-      })
-    } else if (record.row?.stat_id) {
-      // 编辑已有快照
-      await api.put(`/publish-stats/${record.row.stat_id}`, statFields)
+    } else if (record.row?.import_id) {
+      // 采集行：只更新手工补充指标，不动视频数据
+      await api.put(`/publish-stats/imports/${record.row.import_id}`, statFields)
     } else {
-      // 新增快照
-      await api.post('/publish-stats', {
-        production_id: record.row.production_id,
-        ...statFields
-      })
+      return ElMessage.warning('该记录暂不支持修改')
     }
-    // 状态单独走记录状态接口（软状态，不影响视频本身）
-    if (status !== record.row.data_status) {
-      if (isImport && !record.row.production_id) {
-        await api.put(`/publish-stats/imports/${record.row.import_id}/status`, { status })
-      } else if (record.row?.production_id) {
-        await api.put(`/publish-stats/status/${record.row.production_id}`, { status })
-      }
-    }
-    ElMessage.success(record.row?.stat_id ? '快照已更新' : '快照已保存')
+    ElMessage.success('补充指标已保存')
     record.mode = 'view'
     record.visible = false
     load()
@@ -1054,56 +877,6 @@ function clearAutoResult() {
 function syncAutoAccountLabel() {
   const found = douyinAccounts.value.find((a) => a.id === auto.account_id)
   auto.accountLabel = found ? found.name : ''
-}
-
-// -------------------------------------------------- 手动导入（隐藏 / 仅自己可见作品）
-function openManualImport() {
-  manual.form = {
-    title: '', cover: '', tags: [],
-    plays: 0, likes: 0, comments: 0, collects: 0, shares: 0, data_status: '正常'
-  }
-  manual.tagsText = ''
-  manual.publishDate = Date.now()
-  manual.visible = true
-}
-
-async function saveManualImport() {
-  if (!manual.form.title.trim()) return ElMessage.warning('请填写视频名称')
-  manual.saving = true
-  try {
-    const tags = manual.tagsText.split(/[,，]/).map((t) => t.trim().replace(/^#/, '')).filter(Boolean)
-    // 手动导入的作品归属当前选中的账号标签，无需另选账号/平台
-    const accountId = accountIdFromTab(selectedAccount.value)
-    const account = douyinAccounts.value.find((a) => a.id === accountId)
-      || douyinAccounts.value[0]
-    // 手动作品没有真实 video_id，生成唯一标识用于去重；时间戳取发布时间或当前
-    const ts = manual.publishDate ? Number(manual.publishDate) : Date.now()
-    const videoId = `manual-${ts}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-    await api.post('/publish-stats/import-douyin', {
-      videos: [{
-        video_id: videoId,
-        title: manual.form.title.trim(),
-        cover: manual.form.cover,
-        tags,
-        plays: manual.form.plays,
-        likes: manual.form.likes,
-        comments: manual.form.comments,
-        collects: manual.form.collects,
-        shares: manual.form.shares,
-        create_time: manual.publishDate ? Math.floor(ts / 1000) : null,
-        account_id: account?.id || null,
-        account_name: account?.name || '',
-        data_status: manual.form.data_status
-      }]
-    }, { timeout: 120000 })
-    ElMessage.success('已导入到发布数据表')
-    manual.visible = false
-    await load()
-  } catch (e) {
-    ElMessage.error(e.response?.data?.detail || '导入失败')
-  } finally {
-    manual.saving = false
-  }
 }
 
 // 页头「获取抖音数据」：只按当前单号获取，账号默认跟随当前账号标签，条数默认全部
@@ -1823,12 +1596,6 @@ onMounted(async () => {
 .batch-cover.is-empty { display: grid; place-items: center; color: var(--adm-text-placeholder); background: var(--adm-surface-sunken); }
 .batch-video-info { min-width: 0; flex: 1; }
 .batch-title { font-size: clamp(11px, 0.8125vw, 13px); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* 手动导入弹窗 */
-.manual-body { max-height: 62vh; overflow-y: auto; padding-right: 4px; }
-.manual-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; width: 100%; }
-.manual-metrics label { display: flex; align-items: center; gap: 6px; font-size: clamp(10px, 0.75vw, 12px); color: var(--adm-text-secondary); }
-.manual-metrics :deep(.el-input-number) { flex: 1; min-width: 0; }
 
 .match-body { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; box-sizing: border-box; }
 .match-source { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--adm-border); border-radius: 10px; background: var(--adm-panel-soft); }

@@ -286,77 +286,57 @@
               <template v-if="dialog.form.tags && dialog.form.tags.length"> · {{ dialog.form.tags.map((t) => '#' + t).join(' ') }}</template>
               <template v-if="dialog.form.video_id"> · ID {{ dialog.form.video_id }}</template>
             </template>
-            <template v-else>已保留原始短链，抖音未开放标题接口，请手动补充名称</template>
+            <template v-else>已保留原始短链，抖音未开放标题接口，保存时自动使用默认名称</template>
           </div>
           <div v-if="dialog.duplicate" class="parse-duplicate-tip">
             该视频已收集过：{{ dialog.duplicate.title }}。请勿重复提交，可直接到列表中查看。
           </div>
         </el-form-item>
-        <el-form-item label="视频名称" prop="title">
-          <el-input v-model="dialog.form.title" placeholder="解析后自动填充，可手动修改" />
-        </el-form-item>
-        <el-form-item label="封面截图" prop="cover" required>
-          <div class="cover-edit">
-            <ImageUploader
-              :src="dialog.form.cover"
-              mode="single"
-              shape="square"
-              :size="100"
-              @update:src="(url) => (dialog.form.cover = url)"
-            />
-            <span class="cover-tip">解析链接时自动获取封面，也可手动上传替换</span>
-          </div>
-        </el-form-item>
         <el-form-item label="类别" prop="category_id" required>
           <el-select v-model="dialog.form.category_id" placeholder="请选择，在配置中心管理" style="width: 100%">
-            <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id" />
+            <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id">
+              <OptionBadge :name="c.name" :color="c.color" :image="c.image" display="full" />
+            </el-option>
+            <template #label="{ label }">
+              <OptionBadge
+                :name="label"
+                :color="categoryOptionByName(label)?.color"
+                :image="categoryOptionByName(label)?.image"
+                display="full"
+              />
+            </template>
           </el-select>
         </el-form-item>
-        <el-form-item label="作者" prop="author" required>
-          <el-input v-model="dialog.form.author" placeholder="解析链接时自动获取，也可手动填写" />
-        </el-form-item>
-        <el-form-item label="话题标签" prop="tags">
-          <TagSelect v-model="dialog.form.tags" placeholder="从话题标签库选择，或输入新话题标签回车创建" />
-        </el-form-item>
-        <el-form-item label="视频信息">
-          <div class="video-data-edit is-meta">
-            <div class="video-data-field">
-              <label title="发布时间"><el-icon><Calendar /></el-icon></label>
-              <el-date-picker
-                v-model="dialog.form.published_at"
-                type="date"
-                value-format="YYYY-MM-DD"
-                placeholder="选择日期"
-                size="small"
-                style="width: 100%"
-              />
+
+        <!-- 视频名称 / 封面 / 作者 / 标签 / 视频信息 / 视频数据均由抖音链接解析获取，只读展示 -->
+        <div class="idea-auto-head">
+          <span class="adm-section-title">自动获取数据</span>
+          <span class="idea-auto-hint">由抖音链接解析生成，不可编辑</span>
+        </div>
+        <div class="idea-auto-card">
+          <img v-if="dialog.form.cover" :src="dialog.form.cover" class="idea-auto-cover" alt="封面" />
+          <span v-else class="idea-auto-cover is-empty">无封面</span>
+          <div class="idea-auto-main">
+            <div class="idea-auto-title">{{ dialog.form.title || '未获取到视频名称' }}</div>
+            <div class="idea-auto-tags">
+              <TagCell :tags="dialog.form.tags || []" :max-lines="2" />
             </div>
-            <div class="video-data-field">
-              <label title="视频时长（秒）"><SocialIcon name="duration" :size="14" /></label>
-              <el-input-number v-model="dialog.form.duration" :min="0" :max="86400" :precision="1" controls-position="right" size="small" />
+            <div class="idea-auto-meta">
+              <span class="idea-auto-author">@{{ dialog.form.author || '未获取作者' }}</span>
+              <span><el-icon><Calendar /></el-icon>{{ dialog.form.published_at || '未获取发布时间' }}</span>
+              <span>
+                <SocialIcon name="duration" :size="12" />
+                {{ dialog.form.duration != null ? Number(dialog.form.duration).toFixed(1) + ' 秒' : '未获取时长' }}
+              </span>
             </div>
-          </div>
-        </el-form-item>
-        <el-form-item label="视频数据" prop="like_count" required>
-          <div class="video-data-edit">
-            <div class="video-data-field">
-              <label class="is-like" title="喜欢数"><SocialIcon name="heart" :size="14" /></label>
-              <el-input-number v-model="dialog.form.like_count" :min="0" :max="99999999" :controls="false" size="small" />
-            </div>
-            <div class="video-data-field">
-              <label title="评论数"><SocialIcon name="comment" :size="14" /></label>
-              <el-input-number v-model="dialog.form.comment_count" :min="0" :max="99999999" :controls="false" size="small" />
-            </div>
-            <div class="video-data-field">
-              <label title="收藏数"><SocialIcon name="star" :size="14" /></label>
-              <el-input-number v-model="dialog.form.collect_count" :min="0" :max="99999999" :controls="false" size="small" />
-            </div>
-            <div class="video-data-field">
-              <label title="转发数"><SocialIcon name="share" :size="14" /></label>
-              <el-input-number v-model="dialog.form.share_count" :min="0" :max="99999999" :controls="false" size="small" />
+            <div class="idea-auto-stats">
+              <span class="is-like"><SocialIcon name="heart" :size="13" />{{ formatCount(dialog.form.like_count) }}</span>
+              <span class="is-comment"><SocialIcon name="comment" :size="13" />{{ formatCount(dialog.form.comment_count) }}</span>
+              <span class="is-collect"><SocialIcon name="star" :size="13" />{{ formatCount(dialog.form.collect_count) }}</span>
+              <span class="is-share"><SocialIcon name="share" :size="13" />{{ formatCount(dialog.form.share_count) }}</span>
             </div>
           </div>
-        </el-form-item>
+        </div>
         <el-form-item label="备注">
           <el-input v-model="dialog.form.remark" type="textarea" :rows="2" placeholder="创意亮点、参考理由等" />
         </el-form-item>
@@ -509,12 +489,10 @@ import PageHeader from '../components/PageHeader.vue'
 import AppPagination from '../components/ui/AppPagination.vue'
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue'
 import DialogHeader from '../components/ui/DialogHeader.vue'
-import ImageUploader from '../components/ui/ImageUploader.vue'
 import OptionBadge from '../components/ui/OptionBadge.vue'
 import SocialIcon from '../components/ui/SocialIcon.vue'
 import StatCard from '../components/ui/StatCard.vue'
 import TagCell from '../components/ui/TagCell.vue'
-import TagSelect from '../components/ui/TagSelect.vue'
 import {
   api,
   PLAN_PRIORITY_OPTIONS,
@@ -601,32 +579,12 @@ watch([keyword, usage], () => { page.value = 1 })
 
 const dialog = reactive({ visible: false, isEdit: false, id: null, saving: false, submitted: false, form: emptyForm(), duplicate: null })
 const formRef = ref(null)
-// 视频名称 / 话题标签允许为空，保存时自动补默认值；视频数据四项合并成一个校验点
-// 规则始终挂载以显示必填星号；trigger 设为不存在的事件，
-// 避免弹窗挂载 / 失焦 / 选项变化时自动弹红字，校验只在点击保存时手动 validate()。
+// 只有抖音链接与类别可编辑：视频名称/封面/作者/标签/视频信息/数据均由链接解析回填，
+// 不再对只读字段挂校验规则；trigger 设为不存在的事件，校验只在保存时手动触发。
 const NO_AUTO_TRIGGER = 'manual-save-only'
 const formRules = {
   douyin_url: [{ required: true, message: '请粘贴抖音链接', trigger: NO_AUTO_TRIGGER }],
-  cover: [{ required: true, message: '请上传封面截图', trigger: NO_AUTO_TRIGGER }],
-  category_id: [{ required: true, message: '请选择类别', trigger: NO_AUTO_TRIGGER }],
-  author: [{ required: true, message: '请填写作者', trigger: NO_AUTO_TRIGGER }],
-  like_count: [{
-    required: true,
-    validator: (_rule, _value, callback) => {
-      const nums = [
-        dialog.form.like_count,
-        dialog.form.comment_count,
-        dialog.form.collect_count,
-        dialog.form.share_count
-      ]
-      if (nums.some((n) => n === null || n === undefined || n === '' || Number.isNaN(Number(n)))) {
-        callback(new Error('请填写完整的视频数据'))
-      } else {
-        callback()
-      }
-    },
-    trigger: NO_AUTO_TRIGGER
-  }]
+  category_id: [{ required: true, message: '请选择类别', trigger: NO_AUTO_TRIGGER }]
 }
 const confirm = reactive({ visible: false, loading: false, title: '', message: '', id: null })
 const comment = reactive({ visible: false, loading: false, saving: false, row: null, list: [], text: '' })
@@ -656,6 +614,11 @@ function emptyForm() {
     duration: null, published_at: null,
     creator_id: null, priority: 2, planned_at: null
   }
+}
+
+// 类别下拉：选项与已选文本框统一「图标 + 文字」
+function categoryOptionByName(name) {
+  return categories.value.find((c) => c.name === name) || {}
 }
 
 // 大数字缩写：1234 → 1.2k
@@ -941,7 +904,7 @@ async function doParse() {
     if (dialog.duplicate) {
       ElMessage.warning(`该视频已收集过「${dialog.duplicate.title}」，请勿重复提交`)
     } else if (data.fetch_status === 'auto') {
-      ElMessage.success('解析成功，已自动获取作者、封面、发布时间、时长与视频数据，可手动调整')
+      ElMessage.success('解析成功，已自动获取名称、作者、封面、标签、发布时间、时长与视频数据')
     } else if (data.title_from_text) {
       ElMessage.success('解析成功，已生成名称并保留原始短链')
     } else {
@@ -1539,4 +1502,72 @@ watch(() => route.query.keyword, (kw) => {
 
 .cover-edit { display: flex; align-items: center; gap: 12px; }
 .cover-tip { font-size: clamp(10px, 0.75vw, 12px); color: var(--adm-text-placeholder); line-height: 1.5; }
+
+/* 自动获取数据：解析回填后只读展示，不再给每个字段渲染输入框 */
+.idea-auto-head { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; }
+.idea-auto-hint { font-size: var(--fs-xs); color: var(--el-text-color-secondary); }
+.idea-auto-card {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  margin-bottom: 16px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+  background: var(--el-fill-color-blank);
+}
+.idea-auto-cover {
+  width: 76px;
+  height: 76px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--el-fill-color-light);
+}
+.idea-auto-cover.is-empty {
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-xs);
+  color: var(--el-text-color-placeholder);
+}
+.idea-auto-main { min-width: 0; flex: 1; }
+.idea-auto-title {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.idea-auto-tags { margin-top: 5px; min-width: 0; }
+.idea-auto-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: var(--fs-xs);
+  color: var(--el-text-color-secondary);
+}
+.idea-auto-meta span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.idea-auto-author {
+  max-width: 150px;
+  font-weight: 600;
+  color: var(--adm-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.idea-auto-stats { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; margin-top: 8px; }
+.idea-auto-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.idea-auto-stats .is-like { color: var(--el-color-danger); }
+.idea-auto-stats .is-comment { color: var(--el-color-primary); }
+.idea-auto-stats .is-collect { color: var(--el-color-warning); }
+.idea-auto-stats .is-share { color: var(--el-color-success); }
 </style>

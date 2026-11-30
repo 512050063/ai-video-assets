@@ -1,5 +1,5 @@
 <template>
-  <div class="adm-uploader" :class="[`is-${mode}`, `is-${shape}`]">
+  <div class="adm-uploader" :class="[`is-${mode}`, `is-${shape}`, { 'is-tip-right': tipRight }]">
     <!-- 单图模式：头像 / 主图 -->
     <template v-if="mode === 'single'">
       <el-upload
@@ -30,7 +30,7 @@
           </div>
         </div>
       </el-upload>
-      <p v-if="tip" class="adm-uploader-tip">{{ tip }}（可拖拽，仅 png / jpg）</p>
+      <p v-if="tip" class="adm-uploader-tip">{{ tipRight ? tip : `${tip}（可拖拽，仅 png / jpg）` }}</p>
     </template>
 
     <!-- 多图模式：资产图片网格，支持拖拽上传 + 点击放大预览 -->
@@ -102,6 +102,8 @@ const props = defineProps({
   shape: { type: String, default: 'square' },
   size: { type: Number, default: 72 },
   tip: { type: String, default: '' },
+  /** 说明文字放在预览图右侧，且只显示传入文案（不追加括号提示） */
+  tipRight: { type: Boolean, default: false },
   fallbackIcon: { type: [Object, Function], default: null }
 })
 
@@ -404,5 +406,15 @@ function removeItem(idx) {
   font-size: clamp(10px, 0.75vw, 12px);
   line-height: 1.5;
   color: var(--adm-text-secondary);
+}
+/* 头像场景：说明文字与预览图并排，避免整行提示挤占弹窗高度 */
+.adm-uploader.is-tip-right {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+.adm-uploader.is-tip-right .adm-uploader-tip {
+  max-width: 220px;
 }
 </style>

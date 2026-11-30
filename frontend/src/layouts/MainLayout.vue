@@ -141,6 +141,7 @@
             shape="circle"
             :size="72"
             tip="点击图片上传新头像，支持 jpg / png"
+            tip-right
           />
         </el-form-item>
         <el-form-item label="用户名">
