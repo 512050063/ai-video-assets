@@ -340,6 +340,16 @@
             </div>
           </div>
         </div>
+        <!-- 备注：不显示标题，文本域占满两列 -->
+        <div class="idea-remark-block">
+          <el-input
+            v-model="dialog.form.remark"
+            type="textarea"
+            :rows="3"
+            resize="none"
+            placeholder="创意亮点、参考理由等（选填）"
+          />
+        </div>
       </el-form>
       <template #footer>
         <el-button @click="dialog.visible = false">取消</el-button>
@@ -1503,8 +1513,8 @@ watch(() => route.query.keyword, (kw) => {
 .cover-edit { display: flex; align-items: center; gap: 12px; }
 .cover-tip { font-size: clamp(10px, 0.75vw, 12px); color: var(--adm-text-placeholder); line-height: 1.5; }
 
-/* 自动获取数据：与上方输入框左对齐，解析回填后只读展示 */
-.idea-auto-block { margin-left: 88px; min-width: 0; }
+/* 自动获取数据：占满「标签 + 输入框」两列宽度，解析回填后只读展示 */
+.idea-auto-block { min-width: 0; }
 .idea-auto-head { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; }
 .idea-auto-hint { font-size: var(--fs-xs); color: var(--el-text-color-secondary); }
 .idea-auto-card {
@@ -1512,11 +1522,14 @@ watch(() => route.query.keyword, (kw) => {
   align-items: stretch;
   gap: 12px;
   padding: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
   background: var(--el-fill-color-blank);
 }
+/* 备注文本域：不显示标题，占满两列 */
+.idea-remark-block { width: 100%; min-width: 0; }
+.idea-remark-block :deep(.el-textarea__inner) { width: 100%; }
 /* 封面与右侧四行信息等高 */
 .idea-auto-cover {
   width: 76px;

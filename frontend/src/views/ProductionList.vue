@@ -61,17 +61,20 @@
 
           <el-table-column label="参考视频" min-width="180" align="left">
             <template #default="{ row }">
-              <a
-                v-if="row.douyin_url"
-                :href="row.douyin_url"
-                target="_blank"
-                rel="noopener"
-                class="adm-cell-link adm-cell-text adm-cell-text--clamp2"
-                :title="(row.title || '未命名制作') + ' · 点击打开抖音'"
-              >{{ row.title || '未命名制作' }}</a>
-              <span v-else class="adm-cell-text adm-cell-text--clamp2" :title="row.title || '未命名制作'">
-                {{ row.title || '未命名制作' }}
-              </span>
+              <div class="adm-cell-title-wrap">
+                <span v-if="!hasReferenceVideo(row)" class="original-badge" title="无参考视频，自建创作">原创</span>
+                <a
+                  v-if="row.douyin_url"
+                  :href="row.douyin_url"
+                  target="_blank"
+                  rel="noopener"
+                  class="adm-cell-link adm-cell-text adm-cell-text--clamp2"
+                  :title="(row.title || '未命名制作') + ' · 点击打开抖音'"
+                >{{ row.title || '未命名制作' }}</a>
+                <span v-else class="adm-cell-text adm-cell-text--clamp2" :title="row.title || '未命名制作'">
+                  {{ row.title || '未命名制作' }}
+                </span>
+              </div>
               <div class="adm-cell-sub">
                 <span
                   class="idea-author"
@@ -1113,6 +1116,19 @@ onMounted(async () => {
 }
 .complete-tip { margin: 10px 0 0; font-size: clamp(10px, 0.75vw, 12px); color: var(--adm-text-placeholder); line-height: 1.5; }
 
+/* 参考视频列：无参考视频的自建创作在标题前显示原创标记 */
+.adm-cell-title-wrap { display: flex; align-items: flex-start; gap: 5px; min-width: 0; }
+.original-badge {
+  flex-shrink: 0;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--adm-coral-bg);
+  color: var(--adm-coral);
+  font-size: clamp(9px, 0.6875vw, 11px);
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
 /* 视频名称第二行：作者 + 类别（复刻创意灵感） */
 .idea-author { color: var(--adm-text-secondary); margin-right: 6px; }
 /* 话题标签：最多两行换行显示（与创意灵感一致） */

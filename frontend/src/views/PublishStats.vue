@@ -210,7 +210,8 @@
               v-if="detailVideoType(record.row)"
               :name="detailVideoType(record.row)"
               :color="settings.option('category', detailVideoType(record.row)).color"
-              display="solid"
+              :image="settings.option('category', detailVideoType(record.row)).image"
+              :display="settings.option('category', detailVideoType(record.row)).display || 'full'"
               class="rec-meta-type"
             />
             <span v-else class="rec-meta-type is-empty">未设置类型</span>

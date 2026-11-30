@@ -88,7 +88,7 @@ const titleText = computed(() => normalizedName.value)
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
-  border-radius: 6px;
+  border-radius: 50%;
   color: #fff;
   font-size: clamp(9px, 0.6875vw, 11px);
   font-weight: 600;
