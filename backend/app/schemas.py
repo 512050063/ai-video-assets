@@ -733,6 +733,12 @@ class PublishStatIn(BaseModel):
     comments: int = 0
     collects: int = 0
     shares: int = 0
+    completion_rate: Optional[float] = None  # 完播率 %
+    bounce_rate_2s: Optional[float] = None  # 2s 跳出率 %
+    completion_rate_5s: Optional[float] = None  # 5s 完播率 %
+    avg_play_duration: Optional[float] = None  # 平均播放时长 秒
+    recommend_ratio: Optional[float] = None  # 推荐页占比 %
+    local_ratio: Optional[float] = None  # 同城页占比 %
     account: str = ""
     source: str = "manual"
     video_id: str = ""  # 抖音作品唯一 ID，采集写入据此去重
@@ -797,6 +803,12 @@ class DouyinImportItemOut(BaseModel):
     comments: int = 0
     collects: int = 0
     shares: int = 0
+    completion_rate: Optional[float] = None  # 完播率 %
+    bounce_rate_2s: Optional[float] = None  # 2s 跳出率 %
+    completion_rate_5s: Optional[float] = None  # 5s 完播率 %
+    avg_play_duration: Optional[float] = None  # 平均播放时长 秒
+    recommend_ratio: Optional[float] = None  # 推荐页占比 %
+    local_ratio: Optional[float] = None  # 同城页占比 %
     create_time: Optional[int] = None
     duration: Optional[float] = None
     account_id: Optional[int] = None
@@ -817,6 +829,13 @@ class DouyinImportUpdate(BaseModel):
     comments: int = 0
     collects: int = 0
     shares: int = 0
+    completion_rate: Optional[float] = None  # 完播率 %
+    bounce_rate_2s: Optional[float] = None  # 2s 跳出率 %
+    completion_rate_5s: Optional[float] = None  # 5s 完播率 %
+    avg_play_duration: Optional[float] = None  # 平均播放时长 秒
+    recommend_ratio: Optional[float] = None  # 推荐页占比 %
+    local_ratio: Optional[float] = None  # 同城页占比 %
+
     account_name: str = ""
 
 
@@ -833,6 +852,12 @@ class PublishStatUpdate(BaseModel):
     comments: int = 0
     collects: int = 0
     shares: int = 0
+    completion_rate: Optional[float] = None  # 完播率 %
+    bounce_rate_2s: Optional[float] = None  # 2s 跳出率 %
+    completion_rate_5s: Optional[float] = None  # 5s 完播率 %
+    avg_play_duration: Optional[float] = None  # 平均播放时长 秒
+    recommend_ratio: Optional[float] = None  # 推荐页占比 %
+    local_ratio: Optional[float] = None  # 同城页占比 %
     account: str = ""
     recorded_at: Optional[datetime] = None
 
@@ -847,6 +872,12 @@ class PublishStatOut(BaseModel):
     comments: int
     collects: int = 0
     shares: int
+    completion_rate: Optional[float] = None  # 完播率 %
+    bounce_rate_2s: Optional[float] = None  # 2s 跳出率 %
+    completion_rate_5s: Optional[float] = None  # 5s 完播率 %
+    avg_play_duration: Optional[float] = None  # 平均播放时长 秒
+    recommend_ratio: Optional[float] = None  # 推荐页占比 %
+    local_ratio: Optional[float] = None  # 同城页占比 %
     account: str = ""
     source: str = "manual"
     video_id: str = ""

@@ -303,6 +303,11 @@ def run_migrations():
         _add_column(conn, "publish_stats", "collects", "INTEGER DEFAULT 0")
         _add_column(conn, "douyin_imports", "collects", "INTEGER DEFAULT 0")
 
+        # 创作者后台指标：手工补充，两表同时支持（发布数据快照 + 抖音采集行）
+        for _tbl in ("publish_stats", "douyin_imports"):
+            for _col in ("completion_rate", "bounce_rate_2s", "completion_rate_5s", "avg_play_duration", "recommend_ratio", "local_ratio"):
+                _add_column(conn, _tbl, _col, "FLOAT")
+
         # 抖音作品待匹配池：按作品 ID 去重索引（表由 create_all 建立）
         if _table_exists(conn, "douyin_imports"):
             try:

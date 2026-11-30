@@ -171,7 +171,7 @@
           <el-table-column label="操作" min-width="116" fixed="right" align="center">
             <template #default="{ row }">
               <div class="adm-cell-actions">
-                <el-button v-if="perm.can('publish-stats.edit')" type="text" size="small" @click="openRecord(row)">更新</el-button>
+                <el-button type="text" size="small" @click="openRecord(row)">详情</el-button>
                 <el-button v-if="perm.can('publish-stats.delete')" type="text" size="small" class="danger-text" @click="remove(row)">删除</el-button>
               </div>
             </template>
@@ -244,72 +244,135 @@
       </template>
     </el-dialog>
 
-    <!-- 录入 / 编辑弹窗 -->
+    <!-- 作品数据详情 / 编辑弹窗：默认只读，进入编辑态后才可修改 -->
     <el-dialog
       v-model="record.visible"
-      width="min(480px, 52vw)"
+      :width="record.mode === 'edit' ? 'min(720px, 52vw)' : 'min(680px, 52vw)'"
+      class="adm-dialog-detail"
       :close-on-click-modal="false"
+      destroy-on-close
     >
       <template #header>
         <DialogHeader
           :icon="TrendCharts"
-          :title="record.row?.stat_id ? '更新数据快照' : '录入发布数据'"
-          sub="保存一条数据快照，按时间留痕可追踪增长"
+          :title="record.mode === 'edit' ? (record.row?.stat_id ? '编辑作品数据' : '录入作品数据') : '作品数据详情'"
+          :sub="record.mode === 'edit' ? '编辑后保存为新快照，按时间留痕可追踪增长' : '上方为平台采集数据，下方为手工补充指标；点「编辑」可修改'"
           tone="coral"
         />
       </template>
-      <div class="rec-title">{{ record.row?.title }}</div>
-      <el-form label-width="76px" label-position="right">
-        <el-form-item label="播放量">
-          <el-input-number v-model="record.form.plays" :min="0" style="width: 100%" />
-        </el-form-item>
-        <el-form-item label="点赞量">
-          <el-input-number v-model="record.form.likes" :min="0" style="width: 100%" />
-        </el-form-item>
-        <el-form-item label="评论量">
-          <el-input-number v-model="record.form.comments" :min="0" style="width: 100%" />
-        </el-form-item>
-        <el-form-item label="收藏量">
-          <el-input-number v-model="record.form.collects" :min="0" style="width: 100%" />
-        </el-form-item>
-        <el-form-item label="转发量">
-          <el-input-number v-model="record.form.shares" :min="0" style="width: 100%" />
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="record.form.data_status" style="width: 100%">
-            <el-option v-for="s in DATA_STATUS_OPTIONS" :key="s.value" :value="s.value" :label="s.label" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="发布账号">
-          <el-select v-model="record.form.account" placeholder="选填，在「发布账号」模块维护" clearable filterable allow-create style="width: 100%">
-            <el-option
-              v-for="a in publishAccounts"
-              :key="a.id"
-              :label="accountLabel(a)"
-              :value="a.name"
-            >
-              <div class="account-option">
-                <img v-if="a.avatar" :src="a.avatar" alt="" class="account-option-avatar" />
-                <span class="account-option-name">{{ a.name }}</span>
-                <span v-if="a.platform || a.account_id" class="account-option-meta">
-                  {{ [a.platform, a.account_id].filter(Boolean).join(' · ') }}
-                </span>
-              </div>
-            </el-option>
-          </el-select>
-        </el-form-item>
-        <el-form-item label="采集时间">
-          <el-date-picker
-            v-model="record.form.recorded_at"
-            type="datetime"
-            placeholder="默认当前时间"
-            style="width: 100%"
-          />
-        </el-form-item>
-      </el-form>
+
+      <template v-if="record.mode === 'view'">
+        <div class="rec-head">
+          <img v-if="record.row?.cover" :src="record.row.cover" class="rec-cover" alt="" />
+          <div class="rec-head-main">
+            <div class="rec-head-title">{{ record.row?.title || '未命名作品' }}</div>
+            <div class="rec-head-meta">
+              <span>{{ record.row?.account || '未分配账号' }}</span>
+              <span class="rec-sep">·</span>
+              <span>{{ record.row?.data_status || '正常' }}</span>
+              <span class="rec-sep">·</span>
+              <span>{{ formatDateTime(record.row?.recorded_at) || '暂无采集时间' }}</span>
+            </div>
+          </div>
+        </div>
+        <div class="rec-section-title">平台采集数据</div>
+        <div class="rec-grid">
+          <div v-for="f in BASE_FIELDS" :key="f.key" class="rec-cell">
+            <div class="rec-label">{{ f.label }}</div>
+            <div class="rec-value">{{ formatCount(record.form[f.key]) }}</div>
+          </div>
+        </div>
+        <div class="rec-section-title">补充指标 <span class="rec-hint">手工填写</span></div>
+        <div class="rec-grid">
+          <div v-for="f in MANUAL_FIELDS" :key="f.key" class="rec-cell">
+            <div class="rec-label">{{ f.label }}</div>
+            <div class="rec-value" :class="{ 'is-empty': record.form[f.key] == null }">
+              {{ record.form[f.key] == null ? '—' : record.form[f.key] + f.unit }}
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <template v-else>
+        <el-form label-width="104px" label-position="right">
+          <div class="rec-section-title">平台采集数据</div>
+          <el-row :gutter="12">
+            <el-col v-for="f in BASE_FIELDS" :key="f.key" :span="12">
+              <el-form-item :label="f.label">
+                <el-input-number v-model="record.form[f.key]" :min="0" :controls="false" style="width: 100%" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <div class="rec-section-title">补充指标 <span class="rec-hint">手工填写</span></div>
+          <el-row :gutter="12">
+            <el-col v-for="f in MANUAL_FIELDS" :key="f.key" :span="12">
+              <el-form-item :label="f.label">
+                <div class="rec-input-unit">
+                  <el-input-number
+                    v-model="record.form[f.key]"
+                    :min="0"
+                    :max="f.unit === '%' ? 100 : 999"
+                    :precision="2"
+                    :controls="false"
+                    style="width: 100%"
+                  />
+                  <span class="rec-unit">{{ f.unit }}</span>
+                </div>
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <div class="rec-section-title">记录信息</div>
+          <el-row :gutter="12">
+            <el-col :span="12">
+              <el-form-item label="状态">
+                <el-select v-model="record.form.data_status" style="width: 100%">
+                  <el-option v-for="st in DATA_STATUS_OPTIONS" :key="st.value" :value="st.value" :label="st.label" />
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="发布账号">
+                <el-select v-model="record.form.account" placeholder="选填，在「发布账号」模块维护" clearable filterable allow-create style="width: 100%">
+                  <el-option
+                    v-for="a in publishAccounts"
+                    :key="a.id"
+                    :label="accountLabel(a)"
+                    :value="a.name"
+                  >
+                    <div class="account-option">
+                      <img v-if="a.avatar" :src="a.avatar" alt="" class="account-option-avatar" />
+                      <span class="account-option-name">{{ a.name }}</span>
+                      <span v-if="a.platform || a.account_id" class="account-option-meta">
+                        {{ [a.platform, a.account_id].filter(Boolean).join(' · ') }}
+                      </span>
+                    </div>
+                  </el-option>
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <el-col :span="24">
+              <el-form-item label="采集时间">
+                <el-date-picker
+                  v-model="record.form.recorded_at"
+                  type="datetime"
+                  placeholder="默认当前时间"
+                  style="width: 100%"
+                />
+              </el-form-item>
+            </el-col>
+          </el-row>
+        </el-form>
+      </template>
+
       <template #footer>
-        <el-button @click="record.visible = false">取消</el-button>
-        <el-button type="primary" :loading="record.saving" @click="saveRecord">保存快照</el-button>
+        <template v-if="record.mode === 'view'">
+          <el-button @click="record.visible = false">关闭</el-button>
+          <el-button v-if="perm.can('publish-stats.edit')" type="primary" :icon="EditPen" @click="startEdit">编辑</el-button>
+        </template>
+        <template v-else>
+          <el-button @click="cancelEdit">取消</el-button>
+          <el-button type="primary" :loading="record.saving" @click="saveRecord">保存</el-button>
+        </template>
       </template>
     </el-dialog>
 
@@ -580,6 +643,28 @@ const perm = usePermissionStore()
 const settings = useSettingsStore()
 const publishAccounts = ref([])
 
+const BASE_FIELDS = [
+  { key: 'plays', label: '播放量' },
+  { key: 'likes', label: '点赞量' },
+  { key: 'comments', label: '评论量' },
+  { key: 'collects', label: '收藏量' },
+  { key: 'shares', label: '转发量' }
+]
+const MANUAL_FIELDS = [
+  { key: 'completion_rate', label: '完播率', unit: '%' },
+  { key: 'bounce_rate_2s', label: '2s 跳出率', unit: '%' },
+  { key: 'completion_rate_5s', label: '5s 完播率', unit: '%' },
+  { key: 'avg_play_duration', label: '平均播放时长', unit: '秒' },
+  { key: 'recommend_ratio', label: '推荐页占比', unit: '%' },
+  { key: 'local_ratio', label: '同城页占比', unit: '%' }
+]
+const EMPTY_STAT_FORM = () => ({
+  plays: 0, likes: 0, comments: 0, collects: 0, shares: 0,
+  completion_rate: null, bounce_rate_2s: null, completion_rate_5s: null,
+  avg_play_duration: null, recommend_ratio: null, local_ratio: null,
+  account: '', video_id: '', recorded_at: null, data_status: '正常'
+})
+
 const PAGE_SIZE = ref(12)
 
 const loading = ref(false)
@@ -613,8 +698,10 @@ const statusTabs = computed(() => [
 const record = reactive({
   visible: false,
   saving: false,
+  mode: 'view',
   row: null,
-  form: { plays: 0, likes: 0, comments: 0, collects: 0, shares: 0, account: '', video_id: '', recorded_at: null, data_status: '正常' }
+  snapshot: null,
+  form: EMPTY_STAT_FORM()
 })
 
 const confirm = reactive({ visible: false, loading: false, title: '', message: '', id: null, importId: null })
@@ -766,17 +853,36 @@ const scope = ref('all')
 function openRecord(row) {
   record.row = row
   record.form = {
+    ...EMPTY_STAT_FORM(),
     plays: row.plays || 0,
     likes: row.likes || 0,
     comments: row.comments || 0,
     collects: row.collects || 0,
     shares: row.shares || 0,
+    completion_rate: row.completion_rate ?? null,
+    bounce_rate_2s: row.bounce_rate_2s ?? null,
+    completion_rate_5s: row.completion_rate_5s ?? null,
+    avg_play_duration: row.avg_play_duration ?? null,
+    recommend_ratio: row.recommend_ratio ?? null,
+    local_ratio: row.local_ratio ?? null,
     account: row.account || '',
     video_id: row.video_id || '',
     recorded_at: null,
     data_status: row.data_status || '正常'
   }
+  record.snapshot = { ...record.form }
+  record.mode = 'view'
   record.visible = true
+}
+
+function startEdit() {
+  record.snapshot = { ...record.form }
+  record.mode = 'edit'
+}
+
+function cancelEdit() {
+  record.form = { ...record.snapshot }
+  record.mode = 'view'
 }
 
 async function saveRecord() {
@@ -790,11 +896,7 @@ async function saveRecord() {
     } else if (isImport) {
       // 采集行尚未配置：直接改这行数据
       await api.put(`/publish-stats/imports/${record.row.import_id}`, {
-        plays: statFields.plays,
-        likes: statFields.likes,
-        comments: statFields.comments,
-        collects: statFields.collects,
-        shares: statFields.shares,
+        ...statFields,
         account_name: statFields.account || ''
       })
     } else if (record.row?.stat_id) {
@@ -816,6 +918,7 @@ async function saveRecord() {
       }
     }
     ElMessage.success(record.row?.stat_id ? '快照已更新' : '快照已保存')
+    record.mode = 'view'
     record.visible = false
     load()
   } catch (e) {
@@ -1424,6 +1527,92 @@ onMounted(async () => {
   margin-left: auto;
   font-size: clamp(9.5px, 0.7188vw, 11.5px);
   color: var(--adm-text-placeholder);
+}
+
+/* 作品数据详情弹窗：两态布局 */
+.rec-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 0.5px solid var(--el-border-color-lighter);
+}
+.rec-cover {
+  width: 54px;
+  height: 54px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--el-fill-color-light);
+}
+.rec-head-main { min-width: 0; flex: 1; }
+.rec-head-title {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rec-head-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+  color: var(--el-text-color-secondary);
+  flex-wrap: wrap;
+}
+.rec-sep { color: var(--el-text-color-placeholder); }
+.rec-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  margin: 4px 0 10px;
+}
+.rec-hint {
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color-light);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+.rec-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.rec-cell {
+  border: 0.5px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--el-fill-color-blank);
+  min-width: 0;
+}
+.rec-label {
+  font-size: var(--fs-xs);
+  color: var(--el-text-color-secondary);
+  margin-bottom: 4px;
+}
+.rec-value {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rec-value.is-empty { color: var(--el-text-color-placeholder); }
+.rec-input-unit { display: flex; align-items: center; gap: 6px; }
+.rec-unit { flex-shrink: 0; font-size: var(--fs-xs); color: var(--el-text-color-secondary); }
+@media (max-width: 1024px) {
+  .rec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* 详情弹窗内表格贴边，通栏显示；表格自身承担横向滚动，避免滚动条冒到弹窗 body */

@@ -179,6 +179,12 @@ def summary(
             "comments": latest.comments if latest else 0,
             "collects": latest.collects if latest else 0,
             "shares": latest.shares if latest else 0,
+            "completion_rate": latest.completion_rate if latest else None,
+            "bounce_rate_2s": latest.bounce_rate_2s if latest else None,
+            "completion_rate_5s": latest.completion_rate_5s if latest else None,
+            "avg_play_duration": latest.avg_play_duration if latest else None,
+            "recommend_ratio": latest.recommend_ratio if latest else None,
+            "local_ratio": latest.local_ratio if latest else None,
             "account": (latest.account if latest else "") or "",
             "source": (latest.source if latest else "manual") or "manual",
             "recorded_at": latest.recorded_at if latest else None,
@@ -293,6 +299,12 @@ def summary(
             "account": r.account_name or (acc.name if acc else ""),
             "recorded_at": (stat.recorded_at if stat else None),
             "snapshot_count": (1 if stat else 0),
+            "completion_rate": getattr(stat, "completion_rate", None) if stat else getattr(r, "completion_rate", None),
+            "bounce_rate_2s": getattr(stat, "bounce_rate_2s", None) if stat else getattr(r, "bounce_rate_2s", None),
+            "completion_rate_5s": getattr(stat, "completion_rate_5s", None) if stat else getattr(r, "completion_rate_5s", None),
+            "avg_play_duration": getattr(stat, "avg_play_duration", None) if stat else getattr(r, "avg_play_duration", None),
+            "recommend_ratio": getattr(stat, "recommend_ratio", None) if stat else getattr(r, "recommend_ratio", None),
+            "local_ratio": getattr(stat, "local_ratio", None) if stat else getattr(r, "local_ratio", None),
             **metrics,
         }
         rows.append(item)
@@ -635,6 +647,19 @@ def update_import(
     row.comments = max(0, data.comments)
     row.collects = max(0, data.collects)
     row.shares = max(0, data.shares)
+    if "completion_rate" in data.model_fields_set:
+        row.completion_rate = data.completion_rate
+    if "bounce_rate_2s" in data.model_fields_set:
+        row.bounce_rate_2s = data.bounce_rate_2s
+    if "completion_rate_5s" in data.model_fields_set:
+        row.completion_rate_5s = data.completion_rate_5s
+    if "avg_play_duration" in data.model_fields_set:
+        row.avg_play_duration = data.avg_play_duration
+    if "recommend_ratio" in data.model_fields_set:
+        row.recommend_ratio = data.recommend_ratio
+    if "local_ratio" in data.model_fields_set:
+        row.local_ratio = data.local_ratio
+
     row.account_name = (data.account_name or "").strip()
     # 已关联创作记录时，同一行的数据快照同步更新，避免表格显示旧值
     stat = db.query(PublishStat).filter(PublishStat.video_id == row.video_id).first()
@@ -644,6 +669,12 @@ def update_import(
         stat.comments = row.comments
         stat.collects = row.collects
         stat.shares = row.shares
+        stat.completion_rate = row.completion_rate
+        stat.bounce_rate_2s = row.bounce_rate_2s
+        stat.completion_rate_5s = row.completion_rate_5s
+        stat.avg_play_duration = row.avg_play_duration
+        stat.recommend_ratio = row.recommend_ratio
+        stat.local_ratio = row.local_ratio
         stat.account = row.account_name
     db.commit()
     db.refresh(row)
@@ -878,6 +909,18 @@ def update_stat(
         stat.collects = max(0, data.collects)
     if "shares" in data.model_fields_set:
         stat.shares = max(0, data.shares)
+    if "completion_rate" in data.model_fields_set:
+        stat.completion_rate = data.completion_rate
+    if "bounce_rate_2s" in data.model_fields_set:
+        stat.bounce_rate_2s = data.bounce_rate_2s
+    if "completion_rate_5s" in data.model_fields_set:
+        stat.completion_rate_5s = data.completion_rate_5s
+    if "avg_play_duration" in data.model_fields_set:
+        stat.avg_play_duration = data.avg_play_duration
+    if "recommend_ratio" in data.model_fields_set:
+        stat.recommend_ratio = data.recommend_ratio
+    if "local_ratio" in data.model_fields_set:
+        stat.local_ratio = data.local_ratio
     if "account" in data.model_fields_set:
         stat.account = (data.account or "").strip()
     if data.recorded_at is not None:
@@ -892,6 +935,12 @@ def update_stat(
             imp.comments = stat.comments
             imp.collects = stat.collects
             imp.shares = stat.shares
+            imp.completion_rate = stat.completion_rate
+            imp.bounce_rate_2s = stat.bounce_rate_2s
+            imp.completion_rate_5s = stat.completion_rate_5s
+            imp.avg_play_duration = stat.avg_play_duration
+            imp.recommend_ratio = stat.recommend_ratio
+            imp.local_ratio = stat.local_ratio
             if stat.account:
                 imp.account_name = stat.account
 

@@ -464,6 +464,12 @@ class PublishStat(Base):
     comments = Column(Integer, default=0)
     collects = Column(Integer, default=0)  # 收藏数（抖音作品自身采集数据）
     shares = Column(Integer, default=0)
+    completion_rate = Column(Float, nullable=True)  # 完播率 %（手工补充）
+    bounce_rate_2s = Column(Float, nullable=True)  # 2s 跳出率 %（手工补充）
+    completion_rate_5s = Column(Float, nullable=True)  # 5s 完播率 %（手工补充）
+    avg_play_duration = Column(Float, nullable=True)  # 平均播放时长 秒（手工补充）
+    recommend_ratio = Column(Float, nullable=True)  # 推荐页占比 %（手工补充）
+    local_ratio = Column(Float, nullable=True)  # 同城页占比 %（手工补充）
     account = Column(String(100), default="")  # 发布账号（配置中心维护，快照时记录名称）
     source = Column(String(20), default="manual")  # manual 手工录入 / auto 自动采集
     video_id = Column(String(80), default="", index=True)  # 抖音作品唯一 ID，采集写入去重依据
@@ -488,6 +494,12 @@ class DouyinImport(Base):
     comments = Column(Integer, default=0)
     collects = Column(Integer, default=0)  # 收藏数（抖音作品自身采集数据）
     shares = Column(Integer, default=0)
+    completion_rate = Column(Float, nullable=True)  # 完播率 %（手工补充）
+    bounce_rate_2s = Column(Float, nullable=True)  # 2s 跳出率 %（手工补充）
+    completion_rate_5s = Column(Float, nullable=True)  # 5s 完播率 %（手工补充）
+    avg_play_duration = Column(Float, nullable=True)  # 平均播放时长 秒（手工补充）
+    recommend_ratio = Column(Float, nullable=True)  # 推荐页占比 %（手工补充）
+    local_ratio = Column(Float, nullable=True)  # 同城页占比 %（手工补充）
     create_time = Column(Integer, nullable=True)  # 作品发布时间（秒级时间戳）
     duration = Column(Float, nullable=True)  # 作品时长（秒，抖音视频自身数据）
     account_id = Column(Integer, nullable=True)
