@@ -835,6 +835,57 @@ html.dark .adm-tag-chip.is-more {
 .el-button--small:not(.is-circle) { --el-button-size: var(--el-button-size-small); }
 .el-button--large:not(.is-circle) { --el-button-size: var(--el-button-size-large); }
 
+/* ---------------- EP 控件层流式补丁 ----------------
+   EP 把下拉框 / 日期表格 / 时间滚轮的高度与字号写死为 px，
+   统一接到流式 token：大屏保持原值，小屏随视口收缩。
+   项目自定义的 .city-select（scoped）优先级更高，不受影响。 */
+.el-select__wrapper {
+  min-height: var(--el-component-size);
+}
+.el-select--small .el-select__wrapper {
+  min-height: var(--el-component-size-small);
+}
+.el-select--large .el-select__wrapper {
+  min-height: var(--el-component-size-large);
+}
+
+.el-date-table {
+  font-size: var(--fs-xs);
+}
+.el-time-spinner__item {
+  font-size: var(--fs-xs);
+}
+.el-picker-panel {
+  max-width: calc(100vw - 24px);
+}
+
+/* 窄屏日期时间面板紧凑化：默认 datetime 面板约 424px 高，
+   在 1024x768 下从页面中下部弹出会超出视口底部且 popper 不自动翻转。 */
+@media (max-width: 1100px) {
+  .el-date-table td {
+    padding: 0;
+    height: 24px;
+  }
+  .el-date-table-cell {
+    padding: 0;
+    height: 24px;
+    line-height: 24px;
+  }
+  .el-date-table th {
+    padding: 2px 0;
+  }
+  .el-time-spinner__item {
+    height: 24px;
+    line-height: 24px;
+  }
+  .el-picker-panel__content {
+    margin: 8px;
+  }
+  .el-picker-panel__footer {
+    padding: 4px 8px;
+  }
+}
+
 .el-button--primary {
   --el-button-bg-color: #5b8fd6;
   --el-button-border-color: #5b8fd6;
