@@ -1040,7 +1040,7 @@ async function main() {
     const realErrors = errors.filter((e) => !/favicon|weather|met\.no|geocoding|net::ERR|Failed to load resource|404/i.test(e))
     ok('无前端运行时异常', realErrors.length === 0, realErrors.slice(0, 5).join(' || ') || 'none')
 
-    await page.screenshot({ path: 'E:/本地项目/prompt/ai-video-assets/frontend/smoke-publish.png', fullPage: false })
+    await page.screenshot({ path: 'E:/本地项目/AssetsConsole/ai-video-assets/frontend/smoke-publish.png', fullPage: false })
   } finally {
     await browser.close()
   }

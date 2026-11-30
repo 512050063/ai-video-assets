@@ -15,7 +15,7 @@ BASE = "http://127.0.0.1:8000/api"
 import os
 DB_PATH = os.environ.get(
     "AVM_TEST_DB_PATH",
-    r"E:\本地项目\prompt\ai-video-assets\backend\ai_video_assets.db",
+    r"E:\本地项目\AssetsConsole\ai-video-assets\backend\ai_video_assets.db",
 )
 PREFIX = "__SMOKE__"
 
@@ -730,7 +730,7 @@ def run():
     ok("上传图片", code == 200 and up.get("url", "").startswith("/uploads/"), up.get("url") if isinstance(up, dict) else up)
     if isinstance(up, dict) and up.get("url"):
         import os
-        fp = r"E:\本地项目\prompt\ai-video-assets\backend" + up["url"].replace("/uploads/", "/uploads/")
+        fp = r"E:\本地项目\AssetsConsole\ai-video-assets\backend" + up["url"].replace("/uploads/", "/uploads/")
         CREATED["uploads"].append(fp)
         try:
             with urllib.request.urlopen("http://127.0.0.1:8000" + up["url"], timeout=10) as resp:
