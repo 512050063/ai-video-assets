@@ -145,7 +145,11 @@
           <el-table-column label="创意提供" min-width="136" align="center">
             <template #default="{ row }">
               <div class="idea-owner-cell">
-                <span class="idea-owner-tag" :title="row.owner_name || '未归属'">{{ row.owner_name || '未归属' }}</span>
+                <span
+                  class="idea-owner-tag"
+                  :style="personTagStyle(row.owner_color)"
+                  :title="row.owner_name || '未归属'"
+                >{{ row.owner_name || '未归属' }}</span>
                 <span class="idea-owner-date adm-cell-time" :title="formatDateTime(row.created_at)">{{ formatDateTime(row.created_at) }}</span>
               </div>
             </template>
@@ -181,7 +185,11 @@
                   </span>
                 </span>
                 <span class="arrange-info">
-                  <span class="arrange-creator-tag" :title="row.creator_name || '未指定创作人'">{{ row.creator_name || '未指定' }}</span>
+                  <span
+                    class="arrange-creator-tag"
+                    :style="personTagStyle(row.creator_color)"
+                    :title="row.creator_name || '未指定创作人'"
+                  >{{ row.creator_name || '未指定' }}</span>
                   <span class="arrange-date">{{ formatDate(row.planned_at) }}</span>
                 </span>
               </button>
@@ -193,7 +201,11 @@
                   </span>
                 </span>
                 <span class="arrange-info">
-                  <span class="arrange-creator-tag" :title="row.creator_name || '未指定制作人'">{{ row.creator_name || '未指定' }}</span>
+                  <span
+                    class="arrange-creator-tag"
+                    :style="personTagStyle(row.creator_color)"
+                    :title="row.creator_name || '未指定制作人'"
+                  >{{ row.creator_name || '未指定' }}</span>
                   <span class="arrange-date">{{ formatDate(row.completed_at) }}</span>
                 </span>
               </div>
@@ -510,6 +522,7 @@ import {
   formatDateTime,
   ideaStatusType,
   ideaStatusLabel,
+  personTagStyle,
   planPriorityLabel
 } from '../api'
 import { useAuthStore } from '../stores/auth'

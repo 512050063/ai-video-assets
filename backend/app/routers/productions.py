@@ -197,6 +197,10 @@ def _owner_name(production: Production) -> str:
     return production.owner.nickname or production.owner.username
 
 
+def _tag_color(production: Production) -> Optional[str]:
+    return production.owner.tag_color if production.owner else None
+
+
 def _base_fields(production: Production) -> dict:
     """从 ORM 对象提取基础字段（避开 ORM 关系属性与 schema 的耦合）。"""
     return {
@@ -262,6 +266,7 @@ def _to_item(production: Production, user: User, db: Session) -> ProductionListI
     item.publish_account_name = _account_name(production)
     item.owner_id = production.owner_id
     item.owner_name = _owner_name(production)
+    item.owner_color = _tag_color(production)
     item.is_owner = production.owner_id == user.id
     _apply_delete_guard(item, production, db)
     return item
@@ -281,6 +286,7 @@ def _to_detail(production: Production, user: User, db: Session) -> ProductionDet
     ]
     out.owner_id = production.owner_id
     out.owner_name = _owner_name(production)
+    out.owner_color = _tag_color(production)
     out.is_owner = production.owner_id == user.id
     _apply_delete_guard(out, production, db)
     return out

@@ -22,6 +22,7 @@ class UserOut(BaseModel):
     id: int
     username: str
     nickname: str = ""
+    tag_color: str = "#4a7cc4"
     role: str = "user"
     can_create: bool = True
     can_view_all: bool = True
@@ -97,6 +98,7 @@ class PasswordResetIn(BaseModel):
 # ---------- 个人中心 ----------
 class ProfileIn(BaseModel):
     nickname: str = ""
+    tag_color: str = "#4a7cc4"
     phone: str = ""
     email: str = ""
 
@@ -562,6 +564,7 @@ class IdeaDetailOut(IdeaOut):
     production_status: Optional[str] = None
     owner_id: Optional[int] = None
     owner_name: Optional[str] = None
+    owner_color: Optional[str] = None
     is_owner: bool = False
     # 点赞投票：票数 + 当前用户是否已投 + 投票人昵称（供悬浮展示）
     votes: int = 0
@@ -593,6 +596,7 @@ class IdeaDetailOut(IdeaOut):
     planned_at: Optional[datetime] = None
     creator_id: Optional[int] = None
     creator_name: Optional[str] = None
+    creator_color: Optional[str] = None
     # 备选标记（与流程状态独立）
     is_backup: bool = False
     # 制作完成时间（取自关联制作记录，供创作计划列展示）
@@ -702,6 +706,7 @@ class ProductionDetailOut(ProductionOut):
     assets: List[AssetOut] = []
     owner_id: Optional[int] = None
     owner_name: Optional[str] = None
+    owner_color: Optional[str] = None
     is_owner: bool = False
     # 删除前置校验：与列表接口保持一致，详情接口也要能写入守卫结果
     # （历史 Bug：详情 schema 缺字段导致 _apply_delete_guard 赋值时 500，编辑弹窗加载失败）
@@ -718,6 +723,7 @@ class ProductionListItem(ProductionOut):
     output_path: Optional[str] = None
     owner_id: Optional[int] = None
     owner_name: Optional[str] = None
+    owner_color: Optional[str] = None
     is_owner: bool = False
     # 删除前置校验：已关联发布数据时不可删除，前端在确认弹窗前据此提示
     can_delete: bool = True

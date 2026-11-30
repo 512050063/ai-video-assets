@@ -24,6 +24,8 @@ class User(Base):
     username = Column(String(50), unique=True, nullable=False, index=True)
     password_hash = Column(String(200), nullable=False)
     nickname = Column(String(50), default="")
+    # 个人资料里自选的人物标签颜色，作用到创意灵感的提交人/创作人、视频创作的创作人
+    tag_color = Column(String(20), default="#4a7cc4")
     role = Column(String(10), default="user")  # admin 超管 / creator 创作者 / viewer 只读
     # 权限位：admin 全权；creator 可创建并管理自己的资产；viewer 只读
     can_create = Column(Boolean, default=True)

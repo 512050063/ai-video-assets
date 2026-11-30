@@ -150,6 +150,16 @@
         <el-form-item label="昵称">
           <el-input v-model="profileForm.nickname" placeholder="请输入昵称" maxlength="30" />
         </el-form-item>
+        <el-form-item label="标签颜色">
+          <div class="profile-color-field">
+            <el-color-picker
+              v-model="profileForm.tag_color"
+              :predefine="PERSON_TAG_COLORS"
+              size="default"
+            />
+            <span class="profile-color-tip">用于创意灵感和视频创作表格中的人物标签</span>
+          </div>
+        </el-form-item>
         <el-form-item label="手机">
           <el-input v-model="profileForm.phone" placeholder="选填" maxlength="20" />
         </el-form-item>
@@ -255,7 +265,7 @@ import { useAuthStore } from '../stores/auth'
 import { usePermissionStore } from '../stores/permission'
 import { useSettingsStore } from '../stores/settings'
 import { useThemeStore } from '../stores/theme'
-import { api } from '../api'
+import { api, DEFAULT_PERSON_TAG_COLOR, PERSON_TAG_COLORS } from '../api'
 import DialogHeader from '../components/ui/DialogHeader.vue'
 import ImageUploader from '../components/ui/ImageUploader.vue'
 import UpdateReminderDialog from '../components/ui/UpdateReminderDialog.vue'
@@ -276,7 +286,13 @@ const reminderCount = ref(0)
 const profileVisible = ref(false)
 const passwordVisible = ref(false)
 
-const profileForm = reactive({ nickname: '', phone: '', email: '', avatar: '' })
+const profileForm = reactive({
+  nickname: '',
+  tag_color: DEFAULT_PERSON_TAG_COLOR,
+  phone: '',
+  email: '',
+  avatar: ''
+})
 const passwordForm = reactive({ old_password: '', new_password: '', confirm: '' })
 
 // 菜单分组：概览 → 创作流程（五步）→ 资产库 → 我的（我的账号）→ 系统
@@ -353,6 +369,7 @@ function onFullscreenChange() {
 function onCommand(cmd) {
   if (cmd === 'profile') {
     profileForm.nickname = auth.user?.nickname || ''
+    profileForm.tag_color = auth.user?.tag_color || DEFAULT_PERSON_TAG_COLOR
     profileForm.phone = auth.user?.phone || ''
     profileForm.email = auth.user?.email || ''
     profileForm.avatar = auth.user?.avatar || ''
@@ -376,6 +393,7 @@ async function saveProfile() {
     }
     await api.put('/auth/profile', {
       nickname: profileForm.nickname,
+      tag_color: profileForm.tag_color,
       phone: profileForm.phone,
       email: profileForm.email
     })
@@ -778,6 +796,19 @@ onUnmounted(() => {
   font-size: clamp(10.5px, 0.7812vw, 12.5px);
   line-height: 1.6;
   color: var(--adm-text-secondary);
+}
+
+/* 个人资料：人物标签颜色选择 */
+.profile-color-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.profile-color-tip {
+  color: var(--adm-text-secondary);
+  font-size: clamp(10.5px, 0.7812vw, 12.5px);
+  line-height: 1.4;
 }
 
 /* 低分辨率适配 */

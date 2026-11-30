@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -91,8 +92,12 @@ def my_permissions(
 # ---------------- 个人中心 ----------------
 @router.put("/profile", response_model=UserOut)
 def update_profile(data: ProfileIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    """修改自己的资料：昵称 / 手机 / 邮箱。"""
+    """修改自己的资料：昵称 / 人物标签颜色 / 手机 / 邮箱。"""
+    tag_color = (data.tag_color or "").strip()
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}", tag_color):
+        tag_color = "#4a7cc4"
     user.nickname = (data.nickname or "").strip()
+    user.tag_color = tag_color
     user.phone = (data.phone or "").strip()
     user.email = (data.email or "").strip()
     db.commit()

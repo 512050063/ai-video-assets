@@ -1,6 +1,7 @@
 """创意库：创作流程第 1 步，负责收集创意视频并承载全流程状态。"""
 import re
 from datetime import datetime, timedelta
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import or_
@@ -68,6 +69,10 @@ def _owner_name(idea: Idea) -> str:
     return idea.owner.nickname or idea.owner.username
 
 
+def _tag_color(user: User) -> Optional[str]:
+    return user.tag_color if user else None
+
+
 def _to_detail(
     idea: Idea,
     user: User,
@@ -124,6 +129,7 @@ def _to_detail(
         out.delete_blocked_reason = "该创意已进入制作或发布流程，无法删除"
     out.owner_id = idea.owner_id
     out.owner_name = _owner_name(idea)
+    out.owner_color = _tag_color(idea.owner)
     out.is_owner = idea.owner_id == user.id
     # 点赞投票：票数 / 当前用户是否已投 / 投票人昵称
     voter_ids = list(idea.voter_ids or [])
@@ -144,6 +150,7 @@ def _to_detail(
     if idea.creator_id:
         creator = db.query(User).get(idea.creator_id)
         out.creator_name = creator.display_name if creator else None
+        out.creator_color = _tag_color(creator)
     # 认领权限保留字段兼容，恒为 False（认领机制已废弃）
     out.can_want = False
     out.can_assign = False

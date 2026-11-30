@@ -151,3 +151,50 @@ export function formatDate(value, fallback = '—') {
   const p = (n) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
+
+/* 个人资料里的人物标签色：预置色取自现有配色，颜色选择器仍允许自定义 */
+export const DEFAULT_PERSON_TAG_COLOR = '#4a7cc4'
+export const PERSON_TAG_COLORS = [
+  '#7b62c9',
+  '#e05c4b',
+  '#4a7cc4',
+  '#3da377',
+  '#d08a3e',
+  '#909399'
+]
+
+function hexToRgb(color) {
+  if (typeof color !== 'string') return null
+  const normalized = color.trim()
+  const full = /^#([0-9a-f]{6})$/i.exec(normalized)
+  const short = /^#([0-9a-f]{3})$/i.exec(normalized)
+  if (!full && !short) return null
+  const hex = full
+    ? full[1]
+    : short[1].split('').map((c) => c + c).join('')
+  return {
+    r: parseInt(hex.slice(0, 2), 16),
+    g: parseInt(hex.slice(2, 4), 16),
+    b: parseInt(hex.slice(4, 6), 16)
+  }
+}
+
+/**
+ * 人物标签内联样式：soft 用于灵感页的蓝/绿胶囊，outline 用于创作页的描边标签。
+ * 颜色为空时返回空对象，保留各页面原有默认样式。
+ */
+export function personTagStyle(color, mode = 'soft') {
+  const rgb = hexToRgb(color)
+  if (!rgb) return {}
+  const base = `${rgb.r}, ${rgb.g}, ${rgb.b}`
+  const bg = `rgba(${base}, ${mode === 'outline' ? 0.08 : 0.14})`
+  const border = `rgba(${base}, ${mode === 'outline' ? 0.42 : 0.3})`
+  return {
+    color,
+    backgroundColor: bg,
+    borderColor: border,
+    '--el-tag-text-color': color,
+    '--el-tag-bg-color': bg,
+    '--el-tag-border-color': border
+  }
+}

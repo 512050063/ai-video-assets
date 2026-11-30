@@ -158,7 +158,12 @@
 
           <el-table-column label="创作人" min-width="96" align="center">
             <template #default="{ row }">
-              <el-tag size="small" effect="plain" :type="row.is_owner ? 'primary' : 'info'">
+              <el-tag
+                size="small"
+                effect="plain"
+                :type="row.is_owner ? 'primary' : 'info'"
+                :style="personTagStyle(row.owner_color, 'outline')"
+              >
                 {{ row.owner_name }}
               </el-tag>
             </template>
@@ -491,7 +496,11 @@
                 :display="settings.option('category', statusChoice.row.category_name).display"
               />
               <span v-else class="adm-cell-empty">—</span>
-              <el-tag size="small" effect="plain">{{ statusChoice.row?.owner_name || '未指定' }}</el-tag>
+              <el-tag
+                size="small"
+                effect="plain"
+                :style="personTagStyle(statusChoice.row?.owner_color, 'outline')"
+              >{{ statusChoice.row?.owner_name || '未指定' }}</el-tag>
               <el-tag :type="productionStatusType(statusChoice.row?.status)" size="small" effect="light">
                 {{ productionStatusLabel(statusChoice.row?.status) }}
               </el-tag>
@@ -537,7 +546,11 @@
                 :display="settings.option('category', completeDialog.row.category_name).display"
               />
               <span v-else class="adm-cell-empty">—</span>
-              <el-tag size="small" effect="plain">{{ completeDialog.row?.owner_name || '未指定' }}</el-tag>
+              <el-tag
+                size="small"
+                effect="plain"
+                :style="personTagStyle(completeDialog.row?.owner_color, 'outline')"
+              >{{ completeDialog.row?.owner_name || '未指定' }}</el-tag>
               <el-tag :type="productionStatusType(completeDialog.row?.status)" size="small" effect="light">
                 {{ productionStatusLabel(completeDialog.row?.status) }}
               </el-tag>
@@ -586,7 +599,7 @@ import DialogHeader from '../components/ui/DialogHeader.vue'
 import OptionBadge from '../components/ui/OptionBadge.vue'
 import StatCard from '../components/ui/StatCard.vue'
 import TagCell from '../components/ui/TagCell.vue'
-import { api, formatDate, productionStatusLabel, productionStatusType } from '../api'
+import { api, formatDate, personTagStyle, productionStatusLabel, productionStatusType } from '../api'
 import { useAuthStore } from '../stores/auth'
 import { usePermissionStore } from '../stores/permission'
 import { useSettingsStore } from '../stores/settings'

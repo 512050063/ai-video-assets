@@ -233,6 +233,7 @@ def run_migrations():
             pass
         # 账号资料：头像 / 联系方式 / 启停用 / 最近登录
         _add_column(conn, "users", "avatar", "VARCHAR(500) DEFAULT ''")
+        _add_column(conn, "users", "tag_color", "VARCHAR(20) DEFAULT '#4a7cc4'")
         _add_column(conn, "users", "phone", "VARCHAR(30) DEFAULT ''")
         _add_column(conn, "users", "email", "VARCHAR(100) DEFAULT ''")
         _add_column(conn, "users", "is_active", "BOOLEAN DEFAULT 1")
