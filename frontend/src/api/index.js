@@ -179,38 +179,72 @@ function hexToRgb(color) {
   }
 }
 
+function clampValue(value, min, max) {
+  return Math.min(max, Math.max(min, value))
+}
+
+/** 把用户自定义色转成 HSL，便于保留色相、重映射饱和度和亮度 */
+function hexToHsl(color) {
+  const rgb = hexToRgb(color)
+  if (!rgb) return null
+  const r = rgb.r / 255
+  const g = rgb.g / 255
+  const b = rgb.b / 255
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const l = (max + min) / 2
+  let h = 0
+  let s = 0
+  if (max !== min) {
+    const d = max - min
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6
+    else if (max === g) h = ((b - r) / d + 2) / 6
+    else h = ((r - g) / d + 4) / 6
+  }
+  return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) }
+}
+
+const hslColor = (h, s, l) => `hsl(${h}, ${s}%, ${l}%)`
+
 /**
- * 人物标签内联样式：
- * - solid：实色填充 + 对比色文字（创意提供）
- * - outline：白底 + 用户色描边/文字（创作计划、视频创作）
- * - soft：浅色填充，兼容旧调用
+ * 人物标签内联样式：保留用户自定义色的色相，把饱和度/亮度重映射到舒适区间。
+ * 这样再亮的自定义色也不会变成刺眼的大色块，同时不同用户的颜色依然可辨。
+ * - solid：同色系柔和浅底 + 加深同色文字 + 淡边框 + 左侧色条（创意提供）
+ * - outline：白底 + 同色描边/文字（创作计划、视频创作）
+ * - soft：兼容旧调用，等同 solid
  * 颜色为空时返回空对象，保留各页面原有默认样式。
  */
 export function personTagStyle(color, mode = 'soft') {
-  const rgb = hexToRgb(color)
-  if (!rgb) return {}
-  const base = `${rgb.r}, ${rgb.g}, ${rgb.b}`
-  let textColor = color
+  const parsed = hexToHsl(color)
+  if (!parsed) return {}
+  // 近灰色保持中性灰阶，不强行染色相
+  const neutral = parsed.s < 12
+  const hue = neutral ? 220 : parsed.h
+  const sat = neutral ? 8 : parsed.s
+
   let bg
+  let textColor
   let border
-  if (mode === 'solid') {
-    // 浅色背景改用深色文字，保证自定义配色下的可读性
-    const luminance = 0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b
-    textColor = luminance > 180 ? '#1f2329' : '#ffffff'
-    bg = color
-    border = color
-  } else if (mode === 'outline') {
+  let accent
+  if (mode === 'outline') {
     bg = '#ffffff'
-    border = color
+    textColor = hslColor(hue, clampValue(sat, 30, 55), 38)
+    border = hslColor(hue, clampValue(sat, 28, 52), 76)
+    accent = border
   } else {
-    bg = `rgba(${base}, 0.14)`
-    border = `rgba(${base}, 0.3)`
+    const tint = clampValue(sat, 16, 42)
+    bg = hslColor(hue, tint, 93)
+    textColor = hslColor(hue, clampValue(sat, 34, 60), 34)
+    border = hslColor(hue, clampValue(sat, 20, 45), 87)
+    accent = hslColor(hue, clampValue(sat, 45, 72), 55)
   }
   return {
     color: textColor,
     backgroundColor: bg,
     border: `1px solid ${border}`,
     borderColor: border,
+    boxShadow: mode === 'outline' ? 'none' : `inset 3px 0 0 ${accent}`,
     '--el-tag-text-color': textColor,
     '--el-tag-bg-color': bg,
     '--el-tag-border-color': border
