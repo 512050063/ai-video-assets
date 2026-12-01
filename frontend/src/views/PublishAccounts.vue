@@ -415,11 +415,32 @@
       @closed="cancelQrLogin"
     >
       <div class="browser-login-body">
-        <!-- 环境检测区 -->
-        <div v-if="envChecking" class="env-check">
-          <el-icon class="is-loading"><Connection /></el-icon>
-          <span>正在检测登录环境…</span>
+        <!-- 阶段进度条：点击后立刻可见，明确告知当前处于哪一步 -->
+        <div class="login-phase-track">
+          <span class="login-phase-pill" :class="phasePillClass('resume')">检查登录态</span>
+          <span class="login-phase-arrow">›</span>
+          <span class="login-phase-pill" :class="phasePillClass('detect')">检测环境</span>
+          <span class="login-phase-arrow">›</span>
+          <span class="login-phase-pill" :class="phasePillClass('waiting')">扫码登录</span>
         </div>
+
+        <!-- 阶段一：检查历史登录态（点击后第一时间展示，替代静默后台检测） -->
+        <div v-if="loginPhase === 'resume'" class="env-check">
+          <el-icon class="is-loading"><Connection /></el-icon>
+          <div>
+            <div class="env-check-title">正在检查该账号的历史登录态…</div>
+            <div class="env-check-desc">若已登录无需扫码，将自动恢复在线，请稍候。</div>
+          </div>
+        </div>
+        <!-- 阶段二：检测浏览器环境 -->
+        <div v-else-if="loginPhase === 'detect'" class="env-check">
+          <el-icon class="is-loading"><Connection /></el-icon>
+          <div>
+            <div class="env-check-title">正在检测登录环境…</div>
+            <div class="env-check-desc">确认服务端将用哪个浏览器打开登录窗口。</div>
+          </div>
+        </div>
+        <!-- 阶段三：环境就绪 -->
         <div v-else class="env-result" :class="envBrowser.builtin ? 'is-builtin' : 'is-native'">
           <div class="env-result-icon">{{ envBrowser.builtin ? '⚙' : '✓' }}</div>
           <div class="env-result-main">
@@ -431,13 +452,13 @@
           </div>
           <el-button link type="primary" @click="detectLoginEnv">重新检测</el-button>
         </div>
-        <div v-if="envBrowser.builtin" class="env-install-hint">
+        <div v-if="loginPhase !== 'resume' && loginPhase !== 'detect' && envBrowser.builtin" class="env-install-hint">
           <span>未找到系统 Edge / Chrome，将使用内置浏览器（也能完成登录）。想要更流畅的体验可</span>
           <a :href="edgeDownloadUrl" target="_blank" rel="noopener">一键下载 Edge</a>
         </div>
 
-        <!-- 傻瓜式步骤 -->
-        <div class="browser-login-steps">
+        <!-- 傻瓜式步骤：仅在环境就绪后显示 -->
+        <div v-if="loginPhase !== 'resume' && loginPhase !== 'detect'" class="browser-login-steps">
           <div class="browser-step">
             <span class="browser-step-no">1</span>
             <span>点击下方「打开登录窗口」，电脑桌面会新开一个 {{ envBrowser.name || '浏览器' }} 窗口。</span>
@@ -460,12 +481,11 @@
         </div>
       </div>
       <template #footer>
-        <el-button @click="browserLoginVisible = false">取消</el-button>
-        <el-button v-if="!browserLoginStarted" type="primary" :disabled="envChecking" @click="startBrowserLoginFlow">
-          打开登录窗口
-        </el-button>
+        <el-button @click="browserLoginVisible = false">{{ loginPhase === 'waiting' ? '关闭' : '取消' }}</el-button>
+        <el-button v-if="loginPhase === 'resume' || loginPhase === 'detect'" type="primary" :loading="true" disabled>正在检测…</el-button>
+        <el-button v-else-if="loginPhase === 'waiting'" type="primary" :loading="true" disabled>等待登录完成…</el-button>
         <el-button v-else-if="browserLoginDone" type="primary" @click="browserLoginVisible = false">完成</el-button>
-        <el-button v-else type="primary" :loading="true" disabled>等待登录完成…</el-button>
+        <el-button v-else type="primary" @click="startBrowserLoginFlow">打开登录窗口</el-button>
       </template>
     </el-dialog>
 
@@ -534,6 +554,10 @@ const edgeDownloadUrl = 'https://www.microsoft.com/edge/download'
 const browserLoginStarted = ref(false)
 const browserLoginDone = ref(false)
 const browserMessage = ref('')
+// 登录弹窗分阶段：resume=检查历史会话 / detect=检测浏览器环境 / ready=可打开窗口 / waiting=等待扫码
+// 目的：点击后第一时间弹窗并展示进度，不让用户在无反馈中误以为点击无效。
+const loginPhase = ref('ready')
+const resumeChecking = ref(false)
 
 const updatingId = ref(null)      // 行内更新中
 const snapshotVisible = ref(false)
@@ -905,9 +929,10 @@ async function pollRemoteLogin() {
       qrSyncing.value = false
       browserLoginDone.value = false
       if (browserLoginStarted.value) {
-        // 傻瓜弹窗保留，展示失败原因让用户重试
+        // 傻瓜弹窗保留，展示失败原因让用户重试；阶段退回 ready 恢复「打开登录窗口」按钮
         browserMessage.value = [data.message || '扫码失败', data.manual_hint].filter(Boolean).join('｜')
         browserLoginStarted.value = false
+        loginPhase.value = 'ready'
       } else {
         closeActiveLoginDialog()
       }
@@ -925,9 +950,24 @@ async function pollRemoteLogin() {
   }
 }
 
-// 傻瓜式登录引导：打开弹窗即检测服务端将使用哪个浏览器
+// 阶段进度条的样式：当前阶段高亮，之前阶段标完成
+function phasePillClass(phase) {
+  // ready 表示环境已就绪、尚未打开窗口，等价于 detect 完成、waiting 待开始
+  const currentPhase = loginPhase.value === 'ready' ? 'detect' : loginPhase.value
+  const order = ['resume', 'detect', 'waiting']
+  const current = order.indexOf(currentPhase)
+  const index = order.indexOf(phase)
+  // 新建账号（无 accountId）不检查历史会话，resume 阶段标为跳过
+  if (phase === 'resume' && !browserLoginAccountId.value) return 'is-skip'
+  if (index < current) return 'is-done'
+  if (index === current) return loginPhase.value === 'ready' ? 'is-done' : 'is-active'
+  return ''
+}
+
+// 傻瓜式登录引导：检测服务端将使用哪个浏览器，完成后进入 ready 阶段
 async function detectLoginEnv() {
   envChecking.value = true
+  loginPhase.value = 'detect'
   try {
     const { data } = await api.post('/douyin/browser/detect')
     if (data.browser) {
@@ -942,6 +982,7 @@ async function detectLoginEnv() {
     envBrowser.value = { browser: 'chromium', name: '内置 Chromium', builtin: true, ok: false }
   } finally {
     envChecking.value = false
+    loginPhase.value = 'ready'
   }
 }
 
@@ -951,8 +992,10 @@ function openBrowserLogin(accountId = null) {
   browserLoginDone.value = false
   browserMessage.value = ''
   qrImage.value = ''
-  detectLoginEnv()
+  resumeChecking.value = false
+  // 点击后立刻弹窗并展示检测阶段，不让用户面对无反馈的等待
   browserLoginVisible.value = true
+  detectLoginEnv()
 }
 
 // 一键启动扫码会话：服务端新开 Edge/Chrome 窗口，同时把二维码回传本弹窗兜底。
@@ -962,6 +1005,7 @@ async function startBrowserLoginFlow() {
   browserLoginStarted.value = true
   browserLoginDone.value = false
   browserMessage.value = '正在打开登录窗口，请稍候…'
+  loginPhase.value = 'waiting'
   await startRemoteLogin(accountId, { browserFlow: true })
 }
 
@@ -976,23 +1020,35 @@ async function loginNewAccount() {
   }
 }
 
-// 表格内点击登录状态：先用该账号的历史会话静默恢复在线，
-// 只有历史会话失效才弹扫码窗，避免「已有登录态却弹抖音页面截图」的困惑。
+// 表格内点击登录状态：立即弹窗展示「检查历史登录态」阶段，让用户看得见进度。
+// 历史会话有效则自动恢复在线并关窗；失效则在同一弹窗内继续检测环境，再引导扫码。
 async function loginAccount(row) {
   if (loggingId.value !== null) return
   loggingId.value = row.id
+  // 第一时间弹窗 + 进入 resume 阶段，替代原先的后台静默检测
+  browserLoginAccountId.value = row.id
+  browserLoginStarted.value = false
+  browserLoginDone.value = false
+  browserMessage.value = ''
+  qrImage.value = ''
+  resumeChecking.value = true
+  loginPhase.value = 'resume'
+  browserLoginVisible.value = true
   try {
     const { data } = await api.post('/douyin/login/resume', { account_id: row.id })
+    resumeChecking.value = false
     if (data.ok && data.resumed) {
       ElMessage.success(data.message || '已用历史登录态恢复在线')
+      browserLoginVisible.value = false
       await load()
       return
     }
-    // 历史会话失效 → 优先走浏览器登录（可处理人脸/手机号验证）
-    openBrowserLogin(row.id)
+    // 历史会话失效 → 同一弹窗继续检测环境，用户全程可见每个阶段
+    await detectLoginEnv()
   } catch (e) {
-    // 恢复接口异常时也兜底走浏览器登录
-    openBrowserLogin(row.id)
+    resumeChecking.value = false
+    // 恢复接口异常时也继续走浏览器登录
+    await detectLoginEnv()
   } finally {
     loggingId.value = null
   }
@@ -1342,13 +1398,67 @@ onUnmounted(() => {
   font-weight: 600;
 }
 /* 环境检测：一眼看清将使用哪个浏览器 */
-.env-check {
+/* 登录阶段进度条：点击后立即展示，明确告知当前步骤 */
+.login-phase-track {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 12px 10px;
-  font-size: clamp(11px, 0.8125vw, 13px);
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 0 2px;
+}
+.login-phase-pill {
+  flex: 1;
+  padding: 6px 4px;
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
   color: var(--adm-text-secondary);
+  font-size: clamp(10px, 0.75vw, 12px);
+  text-align: center;
+  white-space: nowrap;
+  transition: background .2s, color .2s;
+}
+.login-phase-pill.is-active {
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+  font-weight: 600;
+}
+.login-phase-pill.is-done {
+  background: var(--el-color-success-light-9);
+  color: var(--el-color-success);
+}
+.login-phase-pill.is-skip {
+  opacity: .5;
+}
+.login-phase-arrow {
+  flex: 0 0 auto;
+  color: var(--el-border-color);
+  font-size: clamp(12px, 0.9vw, 14px);
+}
+.env-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 12px;
+  border-radius: 10px;
+  background: var(--el-fill-color-light);
+  color: var(--adm-text-secondary);
+}
+.env-check .el-icon {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  font-size: clamp(14px, 1vw, 16px);
+  color: var(--el-color-primary);
+}
+.env-check-title {
+  font-size: clamp(11px, 0.8125vw, 13px);
+  font-weight: 600;
+  color: var(--adm-text-main, #334155);
+}
+.env-check-desc {
+  margin-top: 4px;
+  font-size: clamp(10.5px, 0.7812vw, 12.5px);
+  color: var(--adm-text-secondary);
+  line-height: 1.5;
 }
 .env-result {
   display: flex;
