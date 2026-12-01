@@ -382,7 +382,8 @@ const weekdayFull = computed(() => WEEK_FULL[now.value.getDay()])
 
 // 创作任务口径：欢迎条 + 视频制作排期，只随创作者筛选变化
 const heroStats = computed(() => creation.value.hero || { idea_unused: 0, schedule_pending: 0, production_making: 0 })
-const flowRate = computed(() => Number(creation.value.hero?.flow_rate || 0))
+// 发布完成率由账号筛选控制，与创作者筛选无关
+const flowRate = computed(() => Number(card.value.flow_rate || 0))
 const scheduleKpis = computed(() => [
   { label: '待制作', value: creation.value.schedule_pending || 0, tone: 'blue', icon: List },
   { label: '制作中', value: creation.value.production_making || 0, tone: 'violet', icon: VideoCamera },

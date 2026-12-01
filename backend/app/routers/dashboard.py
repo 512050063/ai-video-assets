@@ -385,7 +385,6 @@ def creation_card(
         "production_making": prod_counts["制作中"],
         "production_total": len(productions),
         "production_published": published,
-        "flow_rate": round(published / len(productions) * 100) if productions else 0,
         "is_all": is_all,
     }
 
@@ -477,9 +476,29 @@ def publish_card(
             publish_trend[idx]["likes"] += int(item.get("likes") or 0)
             publish_trend[idx]["count"] += 1
 
+    # 发布完成率只由账号筛选决定：制作记录按 publish_account_id 归属账号。
+    # 与创作者筛选无关，避免创作任务的筛选影响该指标。
+    account_id = None
+    if not is_all and current_key.startswith("id:"):
+        try:
+            account_id = int(current_key.split(":", 1)[1])
+        except ValueError:
+            account_id = None
+    account_productions = _collect(db, Production, user, scope)
+    if account_id is not None:
+        account_productions = [v for v in account_productions if v.publish_account_id == account_id]
+    production_total = len(account_productions)
+    production_published = sum(
+        1 for v in account_productions if v.status in ("已完成", "已发布")
+    )
+    flow_rate = round(production_published / production_total * 100) if production_total else 0
+
     return {
         "account_key": current_key,
         "is_all": is_all,
+        "flow_rate": flow_rate,
+        "production_total": production_total,
+        "production_published": production_published,
         "name": group.get("name") if group else "",
         "avatar": group.get("avatar") if group else "",
         "works": int(group.get("count") or 0) if group else 0,
