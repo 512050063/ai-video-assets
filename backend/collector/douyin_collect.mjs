@@ -5,7 +5,8 @@
  * 脚本通过 stdin 接收 JSON 参数，结果以最后一行 JSON 输出到 stdout。
  *
  * action:
- * - login    打开浏览器供用户扫码 / 过滑块（DOYIN_QR_MODE=1 时无头并把二维码回传）
+ * - login    打开有头浏览器窗口供用户扫码 / 过人脸手机号（优先 Edge → Chrome → 内置 Chromium）
+ * - detect-browser  仅探测系统可用浏览器，不启动窗口
  * - import-state  从浏览器扩展导出的 storageState 写入专属 profile 并校验登录态
  * - account  按抖音号 / 主页链接取账号资料
  * - videos   按主页链接 / sec_uid 取账号作品列表（播放数据）
@@ -57,7 +58,44 @@ function qrEvent(obj) {
   process.stdout.write('__QR__' + JSON.stringify(obj) + '\n')
 }
 
+/** 浏览器探测结果作为独立事件行输出，供前端展示"检测到 Edge"等提示 */
+function browserEvent(obj) {
+  process.stdout.write('__BROWSER__' + JSON.stringify(obj) + '\n')
+}
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/**
+ * 探测系统可用的有头浏览器，优先级：Edge → Chrome → Playwright 内置 Chromium。
+ * 不依赖用户当前访问业务系统用的浏览器（2345 / 360 / IE 等），
+ * 登录窗口由服务端在自己的桌面会话里新开 Edge/Chrome，业务浏览器不受影响。
+ */
+function detectSystemBrowser() {
+  const candidates = {
+    edge: [
+      'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+      'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    ],
+    chrome: [
+      'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+      'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+      path.join(process.env.LOCALAPPDATA || '', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    ],
+  }
+  for (const [id, paths] of Object.entries(candidates)) {
+    for (const exe of paths) {
+      if (exe && fs.existsSync(exe)) {
+        return {
+          id,
+          name: id === 'edge' ? 'Microsoft Edge' : 'Google Chrome',
+          executablePath: exe,
+          builtin: false,
+        }
+      }
+    }
+  }
+  return { id: 'chromium', name: '内置 Chromium（Playwright）', executablePath: '', builtin: true }
+}
 
 /**
  * 抖音登录弹窗二维码的真实结构（线上实测）：
@@ -432,13 +470,43 @@ async function main() {
 
   const chromium = loadChromium()
   const headless = process.env.DOYIN_HEADLESS === '1'
-  const context = await chromium.launchPersistentContext(profileDir, {
+
+  // 仅探测系统浏览器，不启动任何浏览器进程（前端弹窗初始化时调用，秒回）
+  if (action === 'detect-browser') {
+    const choice = detectSystemBrowser()
+    browserEvent({ ok: true, browser: choice.id, name: choice.name, builtin: choice.builtin })
+    out({ ok: true, data: choice })
+    return
+  }
+
+  // 登录场景（有头）优先探测系统 Edge/Chrome，用户看得见窗口且能过人脸/手机号；
+  // 采集/校验等无头场景仍用内置 Chromium，保证稳定。探测结果通过事件回报前端。
+  const browserChoice = !headless
+    ? detectSystemBrowser()
+    : { id: 'chromium', name: '内置 Chromium（Playwright）', executablePath: '', builtin: true }
+  const launchOptions = {
     headless,
     viewport: { width: 1440, height: 900 },
     userAgent: UA,
     locale: 'zh-CN',
     args: ['--disable-blink-features=AutomationControlled'],
-  })
+  }
+  if (browserChoice.executablePath) launchOptions.executablePath = browserChoice.executablePath
+  browserEvent({ ok: true, browser: browserChoice.id, name: browserChoice.name, builtin: browserChoice.builtin })
+
+  let context
+  try {
+    context = await chromium.launchPersistentContext(profileDir, launchOptions)
+  } catch (e) {
+    // 系统 Edge/Chrome 启动失败（版本不兼容/被占用）时自动回退内置 Chromium
+    if (!browserChoice.builtin) {
+      delete launchOptions.executablePath
+      browserEvent({ ok: true, browser: 'chromium', name: '内置 Chromium（回退）', builtin: true, fallback: String(e.message || e).slice(0, 120) })
+      context = await chromium.launchPersistentContext(profileDir, launchOptions)
+    } else {
+      throw e
+    }
+  }
   const page = context.pages()[0] || (await context.newPage())
 
   // 监听关键 XHR：详情 / 搜索用户 / 用户主页资料 / 用户作品列表

@@ -27,8 +27,7 @@
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item command="manual">手动添加</el-dropdown-item>
-              <el-dropdown-item command="browser-douyin" divided>抖音浏览器登录（推荐）</el-dropdown-item>
-              <el-dropdown-item command="douyin">服务器扫码登录（备用）</el-dropdown-item>
+              <el-dropdown-item command="browser-douyin" divided>抖音扫码登录（推荐）</el-dropdown-item>
               <el-dropdown-item command="video">视频扫码添加</el-dropdown-item>
             </el-dropdown-menu>
           </template>
@@ -364,7 +363,7 @@
       </div>
     </el-dialog>
 
-    <!-- 远程扫码：服务端无头浏览器抓二维码回传，局域网用户直接扫页面 -->
+    <!-- 二维码兜底：当桌面登录窗口不可见时，直接扫服务端回传的二维码 -->
     <el-dialog
       v-model="qrVisible"
       title="抖音扫码登录"
@@ -405,46 +404,68 @@
       </div>
     </el-dialog>
 
-    <!-- 浏览器登录：用户在自己的 Chrome/Edge 完成扫码/人脸/手机号验证，扩展回传登录态 -->
+    <!-- 傻瓜式登录引导：打开即检测环境 → 一键打开服务端 Edge 窗口 → 轮询登录结果 -->
     <el-dialog
       v-model="browserLoginVisible"
-      title="抖音浏览器登录"
-      width="min(520px, 52vw)"
+      title="抖音扫码登录"
+      width="min(560px, 56vw)"
       class="edit-dialog"
       :close-on-click-modal="false"
       destroy-on-close
+      @closed="cancelQrLogin"
     >
       <div class="browser-login-body">
+        <!-- 环境检测区 -->
+        <div v-if="envChecking" class="env-check">
+          <el-icon class="is-loading"><Connection /></el-icon>
+          <span>正在检测登录环境…</span>
+        </div>
+        <div v-else class="env-result" :class="envBrowser.builtin ? 'is-builtin' : 'is-native'">
+          <div class="env-result-icon">{{ envBrowser.builtin ? '⚙' : '✓' }}</div>
+          <div class="env-result-main">
+            <div class="env-result-title">
+              已检测到 {{ envBrowser.name }}
+              <span class="env-result-tag">{{ envBrowser.builtin ? '内置浏览器' : '系统浏览器' }}</span>
+            </div>
+            <div class="env-result-desc">登录窗口将由服务端新开，不影响你当前正在使用的浏览器。</div>
+          </div>
+          <el-button link type="primary" @click="detectLoginEnv">重新检测</el-button>
+        </div>
+        <div v-if="envBrowser.builtin" class="env-install-hint">
+          <span>未找到系统 Edge / Chrome，将使用内置浏览器（也能完成登录）。想要更流畅的体验可</span>
+          <a :href="edgeDownloadUrl" target="_blank" rel="noopener">一键下载 Edge</a>
+        </div>
+
+        <!-- 傻瓜式步骤 -->
         <div class="browser-login-steps">
           <div class="browser-step">
             <span class="browser-step-no">1</span>
-            <span>点击「打开抖音登录页」，在新标签页完成扫码、人脸或手机号验证。</span>
+            <span>点击下方「打开登录窗口」，电脑桌面会新开一个 {{ envBrowser.name || '浏览器' }} 窗口。</span>
           </div>
           <div class="browser-step">
             <span class="browser-step-no">2</span>
-            <span>确认抖音页面已登录，回到本窗口点击「导入登录态」。</span>
+            <span>在新窗口用手机抖音扫码，或按提示完成人脸 / 手机号验证。</span>
           </div>
           <div class="browser-step">
             <span class="browser-step-no">3</span>
-            <span>扩展读取当前浏览器的抖音登录态并交给后端，随后自动同步资料与作品。</span>
+            <span>登录成功后窗口自动关闭，账号资料与作品会同步更新，无需任何额外操作。</span>
           </div>
         </div>
-        <div class="browser-status" :class="bridgeReady ? 'is-ready' : 'is-missing'">
-          <span class="browser-status-dot"></span>
-          <span>{{ bridgeReady ? '登录助手已就绪' : '未检测到登录助手扩展' }}</span>
-          <el-button link type="primary" @click="detectBridge">重新检测</el-button>
-        </div>
-        <div v-if="!bridgeReady" class="browser-install">
-          首次使用请在 Chrome / Edge 地址栏打开 <code>chrome://extensions</code>，开启「开发者模式」，选择「加载已解压的扩展程序」，选中项目目录下的 <code>browser-extension</code> 文件夹，然后刷新本页。
-        </div>
+
+        <!-- 打开后的实时状态 -->
         <div v-if="browserMessage" class="browser-message">{{ browserMessage }}</div>
+        <div v-if="qrImage && !browserLoginDone" class="browser-qr-fallback">
+          <img :src="qrImage" alt="抖音登录二维码" />
+          <span>若桌面窗口未弹出，也可用手机扫描此二维码</span>
+        </div>
       </div>
       <template #footer>
         <el-button @click="browserLoginVisible = false">取消</el-button>
-        <el-button :icon="Connection" @click="openDouyinTab">打开抖音登录页</el-button>
-        <el-button type="primary" :loading="browserImporting" :disabled="!bridgeReady" @click="importBrowserState">
-          导入登录态
+        <el-button v-if="!browserLoginStarted" type="primary" :disabled="envChecking" @click="startBrowserLoginFlow">
+          打开登录窗口
         </el-button>
+        <el-button v-else-if="browserLoginDone" type="primary" @click="browserLoginVisible = false">完成</el-button>
+        <el-button v-else type="primary" :loading="true" disabled>等待登录完成…</el-button>
       </template>
     </el-dialog>
 
@@ -504,11 +525,14 @@ let qrElapsedTimer = null
 // 登录已确认、弹窗已关闭，但后台仍在补抓资料：此时轮询继续，且不触发 cancel
 const qrSyncing = ref(false)
 
-// 浏览器登录：用户在自己的浏览器完成验证，扩展导出 storageState 回传
+// 傻瓜式登录引导：检测环境 → 打开服务端浏览器窗口 → 轮询登录结果
 const browserLoginVisible = ref(false)
 const browserLoginAccountId = ref(null)
-const bridgeReady = ref(false)
-const browserImporting = ref(false)
+const envChecking = ref(false)
+const envBrowser = ref({ browser: 'chromium', name: '内置 Chromium', builtin: true, ok: true })
+const edgeDownloadUrl = 'https://www.microsoft.com/edge/download'
+const browserLoginStarted = ref(false)
+const browserLoginDone = ref(false)
 const browserMessage = ref('')
 
 const updatingId = ref(null)      // 行内更新中
@@ -786,23 +810,31 @@ async function cancelQrLogin() {
   }
 }
 
-async function startRemoteLogin(accountId) {
+async function startRemoteLogin(accountId, options = {}) {
+  const browserFlow = !!options.browserFlow
   clearQrTimer()
   qrSyncing.value = false
   qrImage.value = ''
   qrSeq.value = 0
   qrKind.value = 'qr'
-  qrMessage.value = '正在连接抖音登录页（首次约需 10~20 秒），请稍候…'
+  qrMessage.value = browserFlow
+    ? '正在打开桌面登录窗口（首次约需 10~20 秒），请稍候…'
+    : '正在连接抖音登录页（首次约需 10~20 秒），请稍候…'
   qrElapsed.value = 0
-  qrVisible.value = true
-  if (qrElapsedTimer) clearInterval(qrElapsedTimer)
-  qrElapsedTimer = setInterval(() => { qrElapsed.value += 1 }, 1000)
+  if (browserFlow) {
+    browserMessage.value = qrMessage.value
+  } else {
+    qrVisible.value = true
+    if (qrElapsedTimer) clearInterval(qrElapsedTimer)
+    qrElapsedTimer = setInterval(() => { qrElapsed.value += 1 }, 1000)
+  }
   try {
     const { data } = await api.post('/douyin/login/start', accountId ? { account_id: accountId } : {})
     if (!data.ok) throw new Error(data.message || '启动扫码失败')
     qrSession.value = data.session
   } catch (e) {
-    qrVisible.value = false
+    if (browserFlow) browserLoginVisible.value = false
+    else qrVisible.value = false
     ElMessage.error(e.response?.data?.detail || e.message || '启动扫码失败')
     return
   }
@@ -810,10 +842,15 @@ async function startRemoteLogin(accountId) {
   pollRemoteLogin()
 }
 
+function closeActiveLoginDialog() {
+  if (browserLoginStarted.value) browserLoginVisible.value = false
+  else qrVisible.value = false
+}
+
 async function pollRemoteLogin() {
   const session = qrSession.value
-  // qrSyncing 时弹窗已关，但后台仍在补抓资料，需继续轮询
-  if (!session || (!qrVisible.value && !qrSyncing.value)) {
+  // 任一登录弹窗开着（或后台补抓中）才继续轮询
+  if (!session || (!qrVisible.value && !browserLoginVisible.value && !qrSyncing.value)) {
     clearQrTimer()
     return
   }
@@ -826,11 +863,16 @@ async function pollRemoteLogin() {
     }
     qrKind.value = data.kind || 'qr'
     qrMessage.value = data.message || ''
+    if (browserLoginStarted.value && data.message) browserMessage.value = data.message
+    if (data.browser_name && envBrowser.value.name !== data.browser_name) {
+      envBrowser.value = { browser: data.browser || 'chromium', name: data.browser_name, builtin: data.browser === 'chromium', ok: true }
+    }
 
     // 阶段一：登录态已确认，立即关窗；账号行先显示「同步中」，轮询继续等补抓结果
     if (data.status === 'logged_in') {
       qrSyncing.value = true
-      qrVisible.value = false
+      browserLoginDone.value = true
+      closeActiveLoginDialog()
       const result = data.result || {}
       ElMessage.success(result.created ? '登录成功，正在同步账号资料…' : `登录成功，正在更新「${result.account_name || ''}」的资料…`)
       if (qrElapsedTimer) { clearInterval(qrElapsedTimer); qrElapsedTimer = null }
@@ -841,7 +883,8 @@ async function pollRemoteLogin() {
     if (data.status === 'success') {
       clearQrTimer()
       qrSyncing.value = false
-      qrVisible.value = false
+      browserLoginDone.value = true
+      closeActiveLoginDialog()
       const result = data.result || {}
       await load()
       if (data.stats_enrich_failed) {
@@ -854,12 +897,20 @@ async function pollRemoteLogin() {
         ElMessage.success(data.message || (result.created ? '扫码成功，已新建账号' : `扫码成功，已更新账号「${result.account_name || ''}」`))
       }
       qrSession.value = ''
+      setTimeout(() => load(), 5000)
       return
     }
     if (data.status === 'failed') {
       clearQrTimer()
       qrSyncing.value = false
-      qrVisible.value = false
+      browserLoginDone.value = false
+      if (browserLoginStarted.value) {
+        // 傻瓜弹窗保留，展示失败原因让用户重试
+        browserMessage.value = [data.message || '扫码失败', data.manual_hint].filter(Boolean).join('｜')
+        browserLoginStarted.value = false
+      } else {
+        closeActiveLoginDialog()
+      }
       ElMessage.warning({
         message: [data.message || '扫码失败', data.manual_hint].filter(Boolean).join('｜'),
         duration: 8000,
@@ -869,53 +920,49 @@ async function pollRemoteLogin() {
   } catch (e) {
     clearQrTimer()
     qrSyncing.value = false
-    qrVisible.value = false
+    closeActiveLoginDialog()
     ElMessage.error(e.response?.data?.detail || '扫码状态查询失败')
   }
 }
 
-// 浏览器登录：前端新标签打开抖音，扩展导出登录态交给后端
-function detectBridge() {
-  bridgeReady.value = !!window.__AVM_DOUYIN_BRIDGE__?.getState
+// 傻瓜式登录引导：打开弹窗即检测服务端将使用哪个浏览器
+async function detectLoginEnv() {
+  envChecking.value = true
+  try {
+    const { data } = await api.post('/douyin/browser/detect')
+    if (data.browser) {
+      envBrowser.value = {
+        browser: data.browser,
+        name: data.name || (data.builtin ? '内置 Chromium' : '浏览器'),
+        builtin: !!data.builtin,
+        ok: data.ok !== false,
+      }
+    }
+  } catch (e) {
+    envBrowser.value = { browser: 'chromium', name: '内置 Chromium', builtin: true, ok: false }
+  } finally {
+    envChecking.value = false
+  }
 }
 
 function openBrowserLogin(accountId = null) {
   browserLoginAccountId.value = accountId
-  browserMessage.value = accountId ? '将把这个浏览器中的抖音登录态导入到所选账号。' : '将按抖音资料匹配已有账号或创建新账号。'
-  detectBridge()
+  browserLoginStarted.value = false
+  browserLoginDone.value = false
+  browserMessage.value = ''
+  qrImage.value = ''
+  detectLoginEnv()
   browserLoginVisible.value = true
 }
 
-function openDouyinTab() {
-  window.open('https://www.douyin.com/', '_blank', 'noopener')
-  browserMessage.value = '抖音登录页已打开。完成验证后请回到本窗口点击「导入登录态」。'
-}
-
-async function importBrowserState() {
-  if (!bridgeReady.value) {
-    ElMessage.warning('请先安装并启用登录助手扩展，然后刷新本页')
-    return
-  }
-  browserImporting.value = true
-  browserMessage.value = '正在读取浏览器登录态…'
-  try {
-    const state = await window.__AVM_DOUYIN_BRIDGE__.getState(30000)
-    browserMessage.value = '登录态已读取，正在提交后端并同步资料…'
-    const { data } = await api.post('/douyin/login/import-state', {
-      account_id: browserLoginAccountId.value || undefined,
-      storage_state: state
-    })
-    ElMessage.success(data.message || '登录成功，正在同步账号资料')
-    browserLoginVisible.value = false
-    await load()
-    // 后端在后台补抓作品与快照，稍后自动刷新一次列表
-    setTimeout(() => load(), 6000)
-  } catch (e) {
-    browserMessage.value = e.response?.data?.detail || e.message || '导入失败'
-    ElMessage.error(browserMessage.value)
-  } finally {
-    browserImporting.value = false
-  }
+// 一键启动扫码会话：服务端新开 Edge/Chrome 窗口，同时把二维码回传本弹窗兜底。
+// 复用 qrSession 会话机制，轮询由 pollRemoteLogin 统一处理（browserFlowPolling 标识）。
+async function startBrowserLoginFlow() {
+  const accountId = browserLoginAccountId.value
+  browserLoginStarted.value = true
+  browserLoginDone.value = false
+  browserMessage.value = '正在打开登录窗口，请稍候…'
+  await startRemoteLogin(accountId, { browserFlow: true })
 }
 
 // 抖音扫码登录：后端按登录用户自动建号或回填已有账号
@@ -1092,12 +1139,9 @@ onMounted(async () => {
   await loadCreators()
   load()
   document.addEventListener('click', onDocClick)
-  detectBridge()
-  window.addEventListener('avm-douyin-bridge-ready', detectBridge)
 })
 onUnmounted(() => {
   document.removeEventListener('click', onDocClick)
-  window.removeEventListener('avm-douyin-bridge-ready', detectBridge)
   clearQrTimer()
 })
 </script>
@@ -1297,37 +1341,95 @@ onUnmounted(() => {
   font-size: 12px;
   font-weight: 600;
 }
-.browser-status {
+/* 环境检测：一眼看清将使用哪个浏览器 */
+.env-check {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 10px;
-  border-radius: 8px;
+  padding: 12px 10px;
+  font-size: clamp(11px, 0.8125vw, 13px);
+  color: var(--adm-text-secondary);
+}
+.env-result {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--el-color-success-light-9, #f0f9eb);
+  border: 1px solid var(--el-color-success-light-7, #d9f0d0);
+}
+.env-result.is-builtin {
   background: var(--el-fill-color-light);
+  border-color: var(--el-border-color-lighter);
+}
+.env-result-icon {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--el-color-success);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+}
+.env-result.is-builtin .env-result-icon { background: var(--el-color-info); }
+.env-result-main { flex: 1; min-width: 0; }
+.env-result-title {
+  font-size: clamp(12px, 0.9375vw, 15px);
+  font-weight: 600;
+  color: var(--adm-text-main, #334155);
+}
+.env-result-tag {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: var(--el-color-primary-light-9, #eef4ff);
+  color: var(--el-color-primary);
+  font-size: clamp(9.5px, 0.7188vw, 11px);
+  font-weight: 500;
+}
+.env-result-desc {
+  margin-top: 3px;
   font-size: clamp(10.5px, 0.7812vw, 12.5px);
   color: var(--adm-text-secondary);
 }
-.browser-status .el-button { margin-left: auto; padding: 0; height: auto; }
-.browser-status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--el-color-danger);
+.env-install-hint {
+  font-size: clamp(10.5px, 0.7812vw, 12.5px);
+  line-height: 1.6;
+  color: var(--adm-text-secondary);
 }
-.browser-status.is-ready .browser-status-dot { background: var(--el-color-success); }
-.browser-install,
+.env-install-hint a {
+  color: var(--el-color-primary);
+  text-decoration: underline;
+}
 .browser-message {
   font-size: clamp(10.5px, 0.7812vw, 12.5px);
   line-height: 1.7;
+  color: var(--el-color-primary);
+}
+.browser-qr-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--el-border-color-lighter);
+}
+.browser-qr-fallback img {
+  width: 132px;
+  height: 132px;
+  object-fit: contain;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+  background: #fff;
+}
+.browser-qr-fallback span {
+  font-size: clamp(10px, 0.75vw, 12px);
   color: var(--adm-text-secondary);
 }
-.browser-install code {
-  padding: 1px 4px;
-  border-radius: 4px;
-  background: var(--el-fill-color-light);
-  font-family: var(--font-mono, monospace);
-}
-.browser-message { color: var(--el-color-primary); }
 </style>
 
 <style>

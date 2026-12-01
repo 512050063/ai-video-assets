@@ -24,6 +24,7 @@ from ..database import SessionLocal, get_db
 from ..douyin_collector import (
     CollectError,
     check_login_state,
+    detect_login_browser,
     fetch_account,
     fetch_account_videos,
     fetch_video,
@@ -891,12 +892,26 @@ def _login_worker(
             if not session or session.get("status") == "cancelled":
                 return
             session["qr_seq"] = int(session.get("qr_seq") or 0) + 1
+            browser_name = session.get("browser_name") or "浏览器"
             session.update(
                 status="waiting_scan",
                 qr=qr,
                 qr_seq=session["qr_seq"],
                 kind=event.get("kind") or "qr",
-                message="请用手机抖音扫描页面上的二维码",
+                message=f"请在弹出的 {browser_name} 窗口中扫码，或扫描下方二维码",
+                updated_at=time.time(),
+            )
+
+    def on_browser(event: dict):
+        name = (event.get("name") or "浏览器").strip()
+        with _LOGIN_LOCK:
+            session = _LOGIN_SESSIONS.get(session_id)
+            if not session or session.get("status") == "cancelled":
+                return
+            session["browser_name"] = name
+            session["browser"] = event.get("browser") or "chromium"
+            session.update(
+                message=f"已打开 {name} 登录窗口，请在窗口中完成扫码 / 人脸 / 手机号验证",
                 updated_at=time.time(),
             )
 
@@ -906,6 +921,7 @@ def _login_worker(
             qr_callback=on_qr,
             qr_mode=True,
             proc_holder=holder,
+            browser_callback=on_browser,
         )
     except CollectError as exc:
         update(
@@ -1151,13 +1167,22 @@ def douyin_login_import_state(
     )
 
 
+@router.post("/browser/detect", response_model=dict)
+def douyin_browser_detect(user: User = Depends(get_current_user)):
+    """探测登录将使用的浏览器（Edge → Chrome → 内置 Chromium）。
+
+    登录窗口由服务端在交互桌面会话里新开，与访客当前用的浏览器无关。
+    """
+    return detect_login_browser()
+
+
 @router.post("/login/start", response_model=dict)
 def douyin_login_start(
     data: DouyinLoginIn,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """启动远程扫码会话：后端无头打开抖音并把二维码推送到网页。"""
+    """启动扫码会话：服务端有头打开抖音（优先 Edge/Chrome），同时回传二维码兜底。"""
     if data.account_id:
         profile_key, _ = _account_profile(db, data.account_id)
     else:
@@ -1180,6 +1205,8 @@ def douyin_login_start(
             "qr": "",
             "qr_seq": 0,
             "kind": "qr",
+            "browser": "",
+            "browser_name": "",
             "message": "正在打开抖音登录页（首次加载约需半分钟），请稍候…",
             "result": None,
         }
@@ -1214,6 +1241,8 @@ def douyin_login_status(
         "manual_hint": state.get("manual_hint") or "",
         "need_login": bool(state.get("need_login")),
         "stats_enrich_failed": bool(state.get("stats_enrich_failed")),
+        "browser": state.get("browser") or "",
+        "browser_name": state.get("browser_name") or "",
         "result": state.get("result"),
     }
 

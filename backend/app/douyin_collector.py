@@ -334,6 +334,30 @@ def _official_account(query: dict) -> Optional[dict]:
 
 
 # ------------------------------------------------------ 通道 2：Playwright 浏览器
+def detect_login_browser() -> dict:
+    """探测系统可用的有头浏览器（Edge → Chrome → 内置 Chromium）。
+
+    登录窗口由服务端在交互桌面会话里新开，不依赖访客当前用的浏览器。
+    """
+    try:
+        data = _run_browser_collector("detect-browser", {}, timeout=30, headless=True)
+        return {
+            "ok": True,
+            "browser": data.get("id") or "chromium",
+            "name": data.get("name") or "内置 Chromium",
+            "builtin": bool(data.get("builtin", True)),
+        }
+    except Exception as exc:
+        # 探测失败不影响登录：回退内置 Chromium 继续可用
+        return {
+            "ok": False,
+            "browser": "chromium",
+            "name": "内置 Chromium（探测失败，将尝试回退）",
+            "builtin": True,
+            "error": str(exc)[:200],
+        }
+
+
 def _run_browser_collector(
     action: str,
     payload: dict,
@@ -344,11 +368,13 @@ def _run_browser_collector(
     qr_callback: Optional[Callable[[dict], None]] = None,
     qr_mode: bool = False,
     proc_holder: Optional[dict] = None,
+    browser_callback: Optional[Callable[[dict], None]] = None,
 ) -> Optional[dict]:
     """调用 Node Playwright 采集脚本，返回解析后的结果（失败返回 None）。
 
     qr_callback/qr_mode 用于远程扫码：按行读取 stdout，把 `__QR__` 事件
     实时回调给调用方（网页端据此显示二维码），最终一行仍是 JSON 结果。
+    browser_callback 用于接收 `__BROWSER__` 事件（实际使用的浏览器名）。
     """
     if not os.path.exists(_COLLECTOR_SCRIPT):
         raise CollectError(
@@ -448,6 +474,13 @@ def _run_browser_collector(
                     qr_callback(json.loads(line[len("__QR__"):]))
                 except Exception:
                     pass
+                continue
+            if line.startswith("__BROWSER__"):
+                if browser_callback is not None:
+                    try:
+                        browser_callback(json.loads(line[len("__BROWSER__"):]))
+                    except Exception:
+                        pass
                 continue
             lines.append(line)
         try:
@@ -703,11 +736,12 @@ def login_douyin(
     qr_callback: Optional[Callable[[dict], None]] = None,
     qr_mode: bool = False,
     proc_holder: Optional[dict] = None,
+    browser_callback: Optional[Callable[[dict], None]] = None,
 ) -> dict:
     """扫码登录并把登录态持久化到该账号专属目录。
 
-    qr_mode=True 时用无头浏览器运行，并通过 qr_callback 把二维码图片
-    实时回调给网页端，解决局域网用户看不到服务主机浏览器窗口的问题。
+    qr_mode=True 时打开有头浏览器窗口（优先系统 Edge/Chrome），用户可在窗口里
+    扫码 / 过人脸手机号，并通过 qr_callback 把二维码图片回传给网页端兜底。
     返回当前登录用户信息（尽力而为：昵称 / 抖音号 / sec_uid）。
     """
     result = _run_browser_collector(
@@ -720,6 +754,7 @@ def login_douyin(
         qr_callback=qr_callback,
         qr_mode=qr_mode,
         proc_holder=proc_holder,
+        browser_callback=browser_callback,
     )
     if not result or not result.get("logged_in"):
         raise CollectError(
