@@ -315,6 +315,41 @@ def publish_card(
         )
     ranking.sort(key=lambda x: x["plays"], reverse=True)
 
+    # 欢迎条「今日重点 / 发布完成率」随账号统计：
+    # - 制作记录直接按 publish_account_id 过滤；
+    # - 创意无账号字段，通过绑定的制作记录归属账号（未进入制作、无制作记录的创意只在「全部账号」口径统计）。
+    account_id = None
+    if not is_all and current_key.startswith("id:"):
+        try:
+            account_id = int(current_key.split(":", 1)[1])
+        except ValueError:
+            account_id = None
+    ideas = _collect(db, Idea, user, scope)
+    productions = _collect(db, Production, user, scope)
+    scoped_ideas = ideas
+    scoped_productions = productions
+    if account_id is not None:
+        scoped_productions = [v for v in productions if v.publish_account_id == account_id]
+        bound_idea_ids = {v.idea_id for v in scoped_productions if v.idea_id}
+        scoped_ideas = [i for i in ideas if i.id in bound_idea_ids]
+    hero_idea_counts = {}
+    for i in scoped_ideas:
+        hero_idea_counts[i.status] = hero_idea_counts.get(i.status, 0) + 1
+    hero_prod_counts = {}
+    for v in scoped_productions:
+        hero_prod_counts[v.status] = hero_prod_counts.get(v.status, 0) + 1
+    hero_total = len(scoped_productions)
+    hero_published = hero_prod_counts.get("已完成", 0) + hero_prod_counts.get("已发布", 0)
+    hero = {
+        "idea_unused": hero_idea_counts.get("未使用", 0),
+        "schedule_pending": hero_idea_counts.get("已排期", 0),
+        "production_making": hero_prod_counts.get("制作中", 0),
+        "production_total": hero_total,
+        "production_published": hero_published,
+        "flow_rate": round(hero_published / hero_total * 100) if hero_total else 0,
+        "is_all": is_all,
+    }
+
     trend_dates, trend_index = _trend_frame()
     publish_trend = [
         {"date": d.strftime("%m-%d"), "plays": 0, "likes": 0, "count": 0}
@@ -351,4 +386,5 @@ def publish_card(
         "snapshot_count": sum(int(x["count"]) for x in publish_trend),
         "accounts": account_options,
         "account_ranking": ranking,
+        "hero": hero,
     }

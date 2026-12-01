@@ -39,9 +39,9 @@
           <div class="hero-eyebrow"><span class="live-dot"></span> 工作台 · {{ weekdayFull }}</div>
           <h2>{{ greeting }}，{{ auth.displayName || '管理员' }}</h2>
           <p>
-            今日重点：{{ data.idea_unused || 0 }} 条创意待排期 ·
-            {{ data.schedule_pending || 0 }} 条创意待制作 ·
-            {{ data.production_making || 0 }} 条视频制作中
+            {{ card.is_all ? '今日重点' : `${card.name || '账号'} 重点` }}：{{ heroStats.idea_unused }} 条创意待排期 ·
+            {{ heroStats.schedule_pending }} 条创意待制作 ·
+            {{ heroStats.production_making }} 条视频制作中
           </p>
           <div class="hero-actions">
             <button class="hero-btn hero-btn--primary" @click="router.push('/ideas')">
@@ -355,7 +355,10 @@ const fullDate = computed(() => {
 })
 const weekdayFull = computed(() => WEEK_FULL[now.value.getDay()])
 
+// 欢迎条统计随账号切换（来自统计卡轻量接口的 hero 字段）
+const heroStats = computed(() => card.value.hero || { idea_unused: 0, schedule_pending: 0, production_making: 0 })
 const flowRate = computed(() => {
+  if (card.value.hero) return Number(card.value.hero.flow_rate || 0)
   const total = data.value.production_total || 0
   return total ? Math.round(((data.value.production_published || 0) / total) * 100) : 0
 })
@@ -783,13 +786,20 @@ onUnmounted(() => {
 }
 .panel-link:hover { text-decoration: underline; }
 .account-select { width: 150px; }
+/* 顶部账号下拉：紧凑胶囊，柔和描边与浅底，头像与文字清晰 */
 .account-select--top { width: 168px; }
-/* 顶部账号下拉：与「全部成员」一致，无边框无背景 */
 .account-select--top :deep(.el-select__wrapper) {
-  min-height: 28px; border-radius: 0;
-  background: transparent; box-shadow: none;
+  min-height: 30px; padding: 0 9px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: 0 2px 8px rgba(31, 45, 80, 0.08), 0 0 0 1px rgba(255, 255, 255, 0.65) inset;
+  transition: background 0.18s ease, box-shadow 0.18s ease;
 }
-.account-select--top:hover :deep(.el-select__wrapper) { background: transparent; box-shadow: none; }
+.account-select--top:hover :deep(.el-select__wrapper) {
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(31, 45, 80, 0.14), 0 0 0 1px rgba(91, 143, 249, 0.35) inset;
+}
+.account-select--top :deep(.el-select__selected-item) { font-weight: 600; color: #33436b; }
+.account-select--top :deep(.el-select__caret) { color: #5b8ff9; }
 .account-select :deep(.el-select__selected-item) { font-size: clamp(9.5px, 0.7188vw, 11.5px); }
 .account-select-avatar {
   flex-shrink: 0; width: 18px; height: 18px; border-radius: 6px; object-fit: cover;
