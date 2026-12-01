@@ -11,7 +11,7 @@
           <el-option value="all" label="全部成员" />
           <el-option value="mine" label="仅我的" />
         </el-select>
-        <el-select v-model="dataStatus" style="width: 120px" @change="onStatusChange">
+        <el-select v-model="dataStatus" placeholder="全部状态" style="width: 120px" @change="onStatusChange">
           <el-option value="" label="全部状态" />
           <el-option v-for="s in DATA_STATUS_OPTIONS" :key="s.value" :value="s.value" :label="s.label" />
         </el-select>
@@ -752,6 +752,38 @@ function onStatusChange() {
 
 const scope = ref('all')
 
+/* -------------------------------------------------- 列表状态缓存：下拉框 + 账号 + 分页，切页返回后保留 */
+const LIST_STATE_KEY = 'publish-stats:list-state'
+
+function restoreListState() {
+  try {
+    const raw = localStorage.getItem(LIST_STATE_KEY)
+    if (!raw) return
+    const saved = JSON.parse(raw)
+    if (!saved || typeof saved !== 'object') return
+    if (['all', 'mine'].includes(saved.scope)) scope.value = saved.scope
+    if (saved.dataStatus === '' || DATA_STATUS_OPTIONS.some((s) => s.value === saved.dataStatus)) dataStatus.value = saved.dataStatus
+    if (typeof saved.selectedAccount === 'string' && saved.selectedAccount) selectedAccount.value = saved.selectedAccount
+    if (Number.isInteger(saved.page) && saved.page > 0) page.value = saved.page
+    if ([10, 12, 20, 50].includes(saved.pageSize)) PAGE_SIZE.value = saved.pageSize
+  } catch (_) { /* 存储不可用或缓存损坏时忽略，使用默认状态 */ }
+}
+
+function persistListState() {
+  try {
+    localStorage.setItem(LIST_STATE_KEY, JSON.stringify({
+      scope: scope.value,
+      dataStatus: dataStatus.value,
+      selectedAccount: selectedAccount.value,
+      page: page.value,
+      pageSize: PAGE_SIZE.value
+    }))
+  } catch (_) { /* 隐私模式等存储不可用时静默忽略 */ }
+}
+
+// 多源 watch：任一筛选项或分页变化即写入缓存（Vue 会把同一次改动合并为一次回调）
+watch([scope, dataStatus, selectedAccount, page, PAGE_SIZE], persistListState)
+
 function openRecord(row) {
   record.row = row
   record.form = {
@@ -1124,6 +1156,7 @@ async function loadAccounts() {
 }
 
 onMounted(async () => {
+  restoreListState()
   await settings.load()
   await loadAccounts()
   await load()
