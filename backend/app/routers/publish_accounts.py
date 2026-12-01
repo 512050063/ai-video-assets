@@ -174,14 +174,16 @@ def account_reminders(
     scope: str = "all",
     only_due: bool = False,
     responsible_only: bool = False,
+    two_day: bool = False,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
     """更新提醒：今天 / 明天的更新任务 + 逾期漏更。
 
     口径与发布数据页一致：最新发布时间取「已发布制作」与「抖音采集作品」中较晚的一条，
-    按账号更新节奏推算下一个更新节点。待更新日期 <= 今天算到期（早于今天为漏更），
-    等于明天算预告；更远的任务不返回。仅统计「正常」账号，搁置 / 废弃不参与。
+    按账号更新节奏推算后续更新节点。默认每个账号只返回最近一个节点；
+    ``two_day=1`` 时展开今明两天的全部节点（日更账号今天、明天各一条），
+    逾期节点合并为一条「漏更」，更远的任务不返回。仅统计「正常」账号，搁置 / 废弃不参与。
     ``responsible_only=1`` 时只返回当前登录用户为责任人的账号，用于页头消息面板。
     """
     q = db.query(PublishAccount).options(joinedload(PublishAccount.responsible))
@@ -277,48 +279,59 @@ def account_reminders(
         rhythm = account.update_rhythm or "日更"
         interval = RHYTHM_DAYS.get(rhythm, 1)
         last = latest_published.get(account.id)
-        if last:
-            last_date = last.date()
-            due_date = last_date + timedelta(days=interval)
-            days_since = max((today - last_date).days, 0)
-        else:
-            due_date = today  # 从未发布：立即视为漏更，先排第一条
+        if not last:
+            # 从未发布：没有历史节奏可推算，只排一条今天的补更任务
+            due_dates = [today]
             days_since = -1
-        due_in = (due_date - today).days
-        if due_date < today:
-            task_label, kind = "漏更", "overdue"
-        elif due_date == today:
-            task_label, kind = "今天", "today"
-        elif due_date == tomorrow:
-            task_label, kind = "明天", "tomorrow"
         else:
-            continue  # 更远的任务不提醒
-        if days_since < 0:
-            reason = "从未发布，去排期第一条视频"
-        elif kind == "overdue":
-            reason = f"已 {days_since} 天未更新（{rhythm}），漏更，去排期"
-        elif kind == "today":
-            reason = f"{rhythm}更新节点已到，去排期"
-        else:
-            reason = f"明天到期（{rhythm}），去排期"
-        result.append(
-            UpdateReminderOut(
-                **base_fields,
-                update_rhythm=rhythm,
-                last_published_at=last,
-                due_date=due_date.isoformat(),
-                task_label=task_label,
-                days_since=days_since,
-                due_in_days=due_in,
-                is_due=due_date <= today,
-                reason=reason,
-                kind=kind,
-                is_offline=False,
-                action_label="去排期",
+            last_date = last.date()
+            days_since = max((today - last_date).days, 0)
+            # 从最近一次发布往后推算，直到明天；历史漏更合并成一条，避免刷屏
+            due_dates = []
+            next_due = last_date + timedelta(days=interval)
+            while next_due <= tomorrow:
+                due_dates.append(next_due)
+                next_due += timedelta(days=interval)
+            overdue = [d for d in due_dates if d < today]
+            due_dates = ([overdue[-1]] if overdue else []) + [d for d in due_dates if d >= today]
+            if not two_day:
+                due_dates = due_dates[:1]  # 消息面板仍按账号只显示最近一个节点
+        for due_date in due_dates:
+            due_in = (due_date - today).days
+            if due_date < today:
+                task_label, kind = "漏更", "overdue"
+            elif due_date == today:
+                task_label, kind = "今天", "today"
+            elif due_date == tomorrow:
+                task_label, kind = "明天", "tomorrow"
+            else:
+                continue  # 更远的任务不提醒
+            if days_since < 0:
+                reason = "从未发布，去排期第一条视频"
+            elif kind == "overdue":
+                reason = f"已 {days_since} 天未更新（{rhythm}），漏更，去排期"
+            elif kind == "today":
+                reason = f"{rhythm}更新节点已到，去排期"
+            else:
+                reason = f"明天到期（{rhythm}），去排期"
+            result.append(
+                UpdateReminderOut(
+                    **base_fields,
+                    update_rhythm=rhythm,
+                    last_published_at=last,
+                    due_date=due_date.isoformat(),
+                    task_label=task_label,
+                    days_since=days_since,
+                    due_in_days=due_in,
+                    is_due=due_date <= today,
+                    reason=reason,
+                    kind=kind,
+                    is_offline=False,
+                    action_label="去排期",
+                )
             )
-        )
     # 待更新日期近的排前面；同日离线账号优先处理
-    result.sort(key=lambda r: (r.due_date, not r.is_offline, r.account_id))
+    result.sort(key=lambda r: (r.due_date, not r.is_offline, r.account_id, r.update_rhythm))
     return result
 
 

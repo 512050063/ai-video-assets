@@ -1526,6 +1526,31 @@ html.dark .adm-card.is-loading::after {
   border-radius: 999px !important;
 }
 
+/* 范围切换（全部 / 仅我的）：加载期间柔化列表重绘，避免整屏闪烁 */
+.asset-scope-card { position: relative; }
+.scope-view-enter-active,
+.scope-view-leave-active { transition: opacity 0.18s ease, transform 0.18s ease; }
+.scope-view-enter-from { opacity: 0; transform: translateY(8px); }
+.scope-view-leave-to { opacity: 0; transform: translateY(-6px); }
+.scope-switch-enter-active,
+.scope-switch-leave-active { transition: opacity 0.16s ease; }
+.scope-switch-enter-from,
+.scope-switch-leave-to { opacity: 0; }
+.scope-switch-mask {
+  position: absolute; inset: 0; z-index: 6;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  border-radius: inherit; background: var(--adm-panel-strong, #fff);
+  background: color-mix(in srgb, var(--adm-panel-strong, #fff) 82%, transparent);
+  backdrop-filter: blur(2px);
+  color: var(--adm-text-secondary); font-size: clamp(10.5px, 0.7812vw, 12.5px);
+}
+.scope-switch-spinner {
+  width: 16px; height: 16px; border-radius: 50%;
+  border: 2px solid var(--adm-border); border-top-color: var(--adm-blue);
+  animation: adm-spin 0.7s linear infinite;
+}
+@keyframes adm-spin { to { transform: rotate(360deg); } }
+
 /* 尊重系统「减少动态效果」设置 */
 @media (prefers-reduced-motion: reduce) {
   .stack > *,
@@ -1535,7 +1560,13 @@ html.dark .adm-card.is-loading::after {
   .adm-stagger > *,
   .gs-cell,
   .gs-sheen,
-  .adm-card.is-loading::after {
+  .adm-card.is-loading::after,
+  .scope-view-enter-active,
+  .scope-view-leave-active,
+  .scope-switch-enter-active,
+  .scope-switch-leave-active,
+  .scope-switch-spinner {
     animation: none !important;
+    transition: none !important;
   }
 }

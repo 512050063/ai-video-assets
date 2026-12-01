@@ -331,33 +331,17 @@
     </template>
     <div class="auto-body">
       <div class="auto-query">
-        <FilterSelect
-          v-model="auto.account_id"
-          variant="ghost"
-          placeholder="选择账号"
-          all-value="__none__"
-          :clearable="false"
-          :options="douyinAccounts.map((a) => ({ value: a.id, label: a.name, raw: a }))"
-          style="width: 180px"
-          @change="clearAutoResult"
-        >
-          <template #prefix>
-            <img
-              v-if="currentAutoAccount?.avatar"
-              class="auto-account-avatar"
-              :src="currentAutoAccount.avatar"
-              alt=""
-            />
-            <span v-else class="auto-account-avatar is-empty"><el-icon><UserFilled /></el-icon></span>
-          </template>
-          <template #option="{ option }">
-            <div class="auto-account-option">
-              <img v-if="option.raw.avatar" class="auto-account-avatar" :src="option.raw.avatar" alt="" />
-              <span v-else class="auto-account-avatar is-empty"><el-icon><UserFilled /></el-icon></span>
-              <span>{{ option.raw.name }}</span>
-            </div>
-          </template>
-        </FilterSelect>
+        <!-- 账号在进入弹窗前已由当前账号标签确定，这里只展示，不再提供切换 -->
+        <div class="auto-account-static" :title="currentAutoAccount?.name || '当前账号'">
+          <img
+            v-if="currentAutoAccount?.avatar"
+            class="auto-account-avatar"
+            :src="currentAutoAccount.avatar"
+            alt=""
+          />
+          <span v-else class="auto-account-avatar is-empty"><el-icon><UserFilled /></el-icon></span>
+          <strong>{{ currentAutoAccount?.name || auto.accountLabel || '当前账号' }}</strong>
+        </div>
         <FilterSelect
           v-model="auto.limit"
           placeholder="采集条数"
@@ -391,7 +375,7 @@
         <span v-if="pageBuildTime" class="auto-build-time">页面版本 {{ pageBuildTime }}</span>
       </div>
       <div class="auto-tip">
-        账号默认跟随当前账号标签，条数默认「全部」。仅能采集主页公开展示的作品；采集完整时会自动对账：已录入但不在公开列表的作品标记为「隐藏」，重新公开的自动恢复「正常」，隐藏作品不计入顶部统计。
+        账号已跟随当前账号标签，返回列表切换账号后再打开即可更换；条数默认「全部」。仅能采集主页公开展示的作品；采集完整时会自动对账：已录入但不在公开列表的作品标记为「隐藏」，重新公开的自动恢复「正常」，隐藏作品不计入顶部统计。
       </div>
       <div v-if="auto.message" class="auto-error">
         {{ auto.message }}
@@ -440,7 +424,7 @@
           </el-tooltip>
         </div>
       </div>
-      <div v-else-if="!auto.message" class="auto-empty">选择账号与条数后点击「获取视频列表」，公开作品会显示在这里</div>
+      <div v-else-if="!auto.message" class="auto-empty">选择条数后点击「获取视频列表」，公开作品会显示在这里</div>
     </div>
     <template #footer>
       <el-button @click="auto.visible = false">关闭</el-button>
@@ -932,15 +916,6 @@ function videoHref(row) {
     return `https://www.douyin.com/video/${row.video_id}`
   }
   return ''
-}
-
-function clearAutoResult() {
-  auto.videos = []
-  auto.checked = []
-  auto.allChecked = false
-  auto.message = ''
-  auto.need_login = false
-  syncAutoAccountLabel()
 }
 
 function syncAutoAccountLabel() {
@@ -1614,19 +1589,22 @@ onMounted(async () => {
 /* 自动采集 */
 .auto-body { display: flex; flex-direction: column; gap: 14px; }
 .auto-query { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-/* 采集弹窗账号下拉：无边框无背景 + 头像账号 */
-.auto-query .filter-select-unified--ghost :deep(.el-select__wrapper) {
-  min-height: 32px;
-  padding: 0 6px;
+/* 采集弹窗账号：进入弹窗前已选定，只读展示头像 + 账号名 */
+.auto-account-static {
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 32px; max-width: 240px; padding: 0 4px;
+  color: var(--adm-text-primary);
+}
+.auto-account-static strong {
+  font-size: clamp(11px, 0.8125vw, 13px); font-weight: 650;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .auto-account-avatar {
   flex-shrink: 0; width: 20px; height: 20px; border-radius: 6px; object-fit: cover;
-  display: inline-grid; place-items: center; margin-right: 6px;
+  display: inline-grid; place-items: center; margin-right: 2px;
   font-size: 10px; color: var(--adm-text-secondary); background: rgba(91, 143, 249, 0.14);
 }
 .auto-account-avatar :deep(svg) { width: 12px; height: 12px; }
-.auto-account-option { display: flex; align-items: center; gap: 6px; font-size: 12px; }
-.auto-account-option .auto-account-avatar { margin-right: 0; }
 .auto-config {
   padding: 10px 12px;
   border-radius: 10px;

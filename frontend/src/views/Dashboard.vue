@@ -250,19 +250,19 @@
       </template>
     </el-dialog>
 
-    <!-- 账号更新提醒：今天 / 明天任务 + 漏更，按待更新日期升序 -->
+    <!-- 账号更新提醒：今明两天全部任务 + 漏更，责任人在前、日期在后 -->
     <section v-if="dueReminders.length" class="reminder-strip" v-loading="reminderLoading">
       <div class="reminder-head">
-        <span class="reminder-title">
-          <el-icon :size="14"><Lightning /></el-icon> {{ dueReminders.length }} 个账号待更新
-          <span class="reminder-summary">漏更 {{ reminderCounts.overdue }} · 今天 {{ reminderCounts.today }} · 明天 {{ reminderCounts.tomorrow }}</span>
+        <span class="reminder-title" title="今明两天所有账号的更新任务">
+          <el-icon :size="14"><Lightning /></el-icon> {{ dueReminders.length }} 个更新任务
+          <span class="reminder-summary">今明两天 · 漏更 {{ reminderCounts.overdue }} · 今天 {{ reminderCounts.today }} · 明天 {{ reminderCounts.tomorrow }}</span>
         </span>
         <button class="panel-link" @click="router.push('/publish-accounts')">管理账号 <el-icon><ArrowRight /></el-icon></button>
       </div>
       <div class="reminder-track">
         <div
           v-for="item in dueReminders"
-          :key="item.account_id"
+          :key="`${item.account_id}-${item.due_date}-${item.task_label}`"
           class="reminder-card"
           :class="{ 'is-offline': item.is_offline, 'is-overdue': item.kind === 'overdue' }"
           :title="item.reason"
@@ -275,10 +275,10 @@
               <span class="reminder-rhythm">{{ item.update_rhythm || '日更' }}</span>
             </div>
             <div class="reminder-line">
+              <span class="reminder-owner">@{{ item.responsible_name || '未指定' }}</span>
               <span class="reminder-due" :style="reminderTaskStyle(item)">
                 {{ item.task_label || (item.is_due ? '今天' : '明天') }} · {{ shortDueDate(item.due_date) }}
               </span>
-              <span class="reminder-owner">@{{ item.responsible_name || '未指定' }}</span>
             </div>
           </div>
           <el-button
@@ -652,7 +652,8 @@ async function load() {
 async function loadReminders() {
   reminderLoading.value = true
   try {
-    const { data } = await api.get('/publish-accounts/reminders', { params: { scope: scope.value } })
+    // two_day=1：首页展示今明两天全部账号更新任务（消息面板仍只显示每个账号最近一条）
+    const { data } = await api.get('/publish-accounts/reminders', { params: { scope: scope.value, two_day: 1 } })
     dueReminders.value = Array.isArray(data) ? data : []
   } catch {
     dueReminders.value = []
@@ -987,7 +988,7 @@ onUnmounted(() => {
 .reminder-summary { font-weight: 400; font-size: clamp(9px, 0.6875vw, 11px); color: var(--adm-text-secondary); }
 .reminder-track { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
 .reminder-card {
-  flex: 0 0 268px; display: flex; align-items: center; gap: 9px;
+  flex: 0 0 286px; display: flex; align-items: center; gap: 9px;
   padding: 9px 11px; border-radius: 12px;
   background: var(--adm-card-bg, #fff); border: 1px solid var(--adm-border);
 }
@@ -1005,7 +1006,7 @@ onUnmounted(() => {
   color: var(--adm-text-secondary); background: var(--adm-panel); padding: 1px 5px; border-radius: 999px;
 }
 .reminder-due {
-  flex-shrink: 0; display: inline-flex; align-items: center; max-width: 110px;
+  flex-shrink: 0; display: inline-flex; align-items: center; max-width: 96px;
   height: 17px; padding: 0 6px; border-radius: 999px;
   font-size: clamp(8.5px, 0.6562vw, 10.5px); font-weight: 600;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

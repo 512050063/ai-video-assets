@@ -17,11 +17,13 @@
         <el-input v-model="keyword" placeholder="搜索人物名称" clearable style="width: 200px">
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
-        <ScopeToggle v-model="scope" @change="load" />
+        <ScopeToggle v-model="scope" @change="switchScope" />
       </template>
     </PageHeader>
 
-    <el-card shadow="never" class="adm-card" :class="{ 'is-loading': loading }">
+    <el-card shadow="never" class="adm-card asset-scope-card" :class="{ 'is-loading': loading }">
+      <Transition name="scope-view" mode="out-in">
+        <div :key="scope" class="scope-view">
       <GridSkeleton v-if="loading" variant="assets" :rows="6" :cols="4" thumb />
       <TransitionGroup name="asset-card" tag="div" class="char-grid">
         <!-- 上传卡片：与已上传卡片等尺寸，固定排在第一位 -->
@@ -144,6 +146,14 @@
           </div>
         </el-card>
       </TransitionGroup>
+        </div>
+      </Transition>
+      <Transition name="scope-switch">
+        <div v-if="scopeSwitching" class="scope-switch-mask">
+          <span class="scope-switch-spinner" />
+          <span>{{ scope === 'mine' ? '正在筛选仅我的…' : '正在加载全部人物…' }}</span>
+        </div>
+      </Transition>
     </el-card>
 
     <!-- 拖拽遮罩：显示上传动画 -->
@@ -202,6 +212,8 @@ const loading = ref(false)
 const list = ref([])
 const keyword = ref('')
 const scope = ref('all')
+const scopeSwitching = ref(false)
+let scopeLoadId = 0
 
 const dragging = ref(false)
 const dragDepth = ref(0)
@@ -253,6 +265,17 @@ async function load() {
     ElMessage.error(e.response?.data?.detail || '加载失败，请重试')
   } finally {
     loading.value = false
+  }
+}
+
+// 范围切换：遮罩 + 列表淡入淡出，避免加载/筛选时整屏闪一下
+async function switchScope() {
+  const token = ++scopeLoadId
+  scopeSwitching.value = true
+  try {
+    await Promise.all([load(), new Promise((resolve) => setTimeout(resolve, 260))])
+  } finally {
+    if (token === scopeLoadId) scopeSwitching.value = false
   }
 }
 

@@ -10,7 +10,7 @@
         <el-input v-model="keyword" placeholder="搜索素材名称" clearable style="width: 200px" @keyup.enter="reloadAll" @clear="reloadAll">
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
-        <ScopeToggle v-model="scope" @change="reloadAll" />
+        <ScopeToggle v-model="scope" @change="switchScope" />
       </template>
     </PageHeader>
 
@@ -54,13 +54,15 @@
 
     <el-card
       shadow="never"
-      class="adm-card"
+      class="adm-card asset-scope-card"
       :class="{ 'is-loading': loading }"
       @dragenter.prevent="onAreaDragEnter"
       @dragover.prevent="onAreaDragOver"
       @dragleave.prevent="onAreaDragLeave"
       @drop.prevent="onAreaDrop"
     >
+      <Transition name="scope-view" mode="out-in">
+        <div :key="scope" class="scope-view">
       <GridSkeleton v-if="loading" variant="assets" :rows="6" :cols="4" thumb />
       <TransitionGroup name="asset-card" tag="div" class="mat-grid">
         <!-- 上传卡片：与已上传卡片等尺寸，固定排在第一位 -->
@@ -187,6 +189,14 @@
           </div>
         </el-card>
       </TransitionGroup>
+        </div>
+      </Transition>
+      <Transition name="scope-switch">
+        <div v-if="scopeSwitching" class="scope-switch-mask">
+          <span class="scope-switch-spinner" />
+          <span>{{ scope === 'mine' ? '正在筛选仅我的…' : '正在加载全部素材…' }}</span>
+        </div>
+      </Transition>
     </el-card>
 
     <Transition name="drop-fade">
@@ -309,6 +319,8 @@ const allMaterials = ref([])
 const activeKey = ref('')
 const keyword = ref('')
 const scope = ref('all')
+const scopeSwitching = ref(false)
+let scopeLoadId = 0
 
 const draggingFile = ref(false)
 const dropLib = ref('')
@@ -405,6 +417,17 @@ async function loadMaterials() {
 async function reloadAll() {
   await loadLibraries()
   await loadMaterials()
+}
+
+// 范围切换：遮罩 + 列表淡入淡出，避免库列表与素材同时重绘造成卡顿
+async function switchScope() {
+  const token = ++scopeLoadId
+  scopeSwitching.value = true
+  try {
+    await Promise.all([reloadAll(), new Promise((resolve) => setTimeout(resolve, 260))])
+  } finally {
+    if (token === scopeLoadId) scopeSwitching.value = false
+  }
 }
 
 function selectLibrary(lib) {
