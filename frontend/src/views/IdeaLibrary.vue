@@ -475,23 +475,23 @@
       </el-form>
       <template #footer>
         <el-button
-          v-if="plan.row?.status === '已排期'"
+          v-if="['已排期', '制作中'].includes(plan.row?.status)"
           type="danger"
           plain
+          :loading="cancelPlanState.checking"
           @click="openCancelPlan(plan.row)"
         >取消计划</el-button>
-        <el-button @click="plan.visible = false">取消</el-button>
         <el-button type="primary" :loading="plan.saving" @click="savePlan">
           {{ ['已排期', '制作中'].includes(plan.row?.status) ? '保存计划' : '保存并开始制作' }}
         </el-button>
       </template>
     </el-dialog>
 
-    <!-- 取消排期确认 -->
+    <!-- 取消排期确认：制作记录有数据时提示一并删除，无数据时仅常规二次确认 -->
     <ConfirmDialog
       v-model="cancelPlanState.visible"
       title="取消排期"
-      :message="`确定取消「${cancelPlanState.row?.title || '该创意'}」的创作排期吗？状态将回退到未使用。`"
+      :message="cancelPlanState.message"
       :loading="cancelPlanState.loading"
       confirm-text="确认取消排期"
       variant="warning"
@@ -633,7 +633,7 @@ const comment = reactive({ visible: false, loading: false, saving: false, row: n
 const planFormRef = ref(null)
 const plan = reactive({ visible: false, saving: false, row: null, form: emptyPlanForm() })
 // 取消排期确认
-const cancelPlanState = reactive({ visible: false, loading: false, row: null })
+const cancelPlanState = reactive({ visible: false, loading: false, checking: false, row: null, message: '' })
 // 创作人候选（创作计划弹窗用）
 const creatorOptions = ref([])
 
@@ -810,12 +810,28 @@ async function savePlan() {
   }
 }
 
-// 历史「已排期」记录：从计划弹窗确认取消计划
-function openCancelPlan(row) {
+// 取消计划：先检查视频创作记录是否填写了数据；有数据仅提示确认，无数据直接回退未使用
+async function openCancelPlan(row) {
   if (!canEditStatus(row)) return
-  plan.visible = false
-  cancelPlanState.row = row
-  cancelPlanState.visible = true
+  cancelPlanState.checking = true
+  try {
+    const { data } = await api.get(`/ideas/${row.id}/cancel-plan-check`)
+    cancelPlanState.row = row
+    if (data && data.has_data) {
+      // 制作记录已填写资产/平台/提示词等：仅二次确认，无需先去视频创作删除
+      cancelPlanState.message = data.message || `该创意的制作记录已填写${data.fields?.join('、') || '创作数据'}，取消排期将一并清理，状态回退到未使用，确定继续吗？`
+      plan.visible = false
+      cancelPlanState.visible = true
+    } else {
+      // 未填写任何创作数据：直接取消回退，不再弹确认
+      plan.visible = false
+      await doCancelPlan()
+    }
+  } catch (e) {
+    ElMessage.error(e.response?.data?.detail || '检查制作记录失败')
+  } finally {
+    cancelPlanState.checking = false
+  }
 }
 
 async function doCancelPlan() {
@@ -825,6 +841,7 @@ async function doCancelPlan() {
     const { data } = await api.post(`/ideas/${cancelPlanState.row.id}/cancel-plan`)
     ElMessage.success(`排期已取消，状态回退到「${data.status}」`)
     cancelPlanState.visible = false
+    plan.visible = false
     await load()
   } catch (e) {
     ElMessage.error(e.response?.data?.detail || '取消排期失败')

@@ -16,7 +16,16 @@ from ..auth import (
 )
 from ..database import get_db
 from ..douyin import parse_share_text
-from ..models import Idea, IdeaComment, Production, PublishStat, User, VoteRecord
+from ..models import (
+    Idea,
+    IdeaComment,
+    Production,
+    ProductionAsset,
+    ProductionCharacter,
+    PublishStat,
+    User,
+    VoteRecord,
+)
 from ..schemas import (
     IdeaArrangeIn,
     IdeaCommentIn,
@@ -798,13 +807,73 @@ def toggle_backup(
     return _to_detail(idea, user, db)
 
 
+@router.get("/{idea_id}/cancel-plan-check")
+def cancel_plan_check(
+    idea_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """取消排期前检查：视频创作记录是否填写了资产/平台/提示词等实际内容。
+
+    仅统计用户主动填写的数据；标题/封面/标签/抖音链接为建记录时从创意复制的默认值，
+    不算「已填写」，避免刚保存计划就被提示有数据。返回 has_data 与中文 fields 列表。
+    """
+    idea = db.query(Idea).get(idea_id)
+    if not idea:
+        raise HTTPException(status_code=404, detail="创意不存在")
+    production = (
+        db.query(Production)
+        .filter(Production.idea_id == idea_id, Production.is_deleted.is_(False))
+        .first()
+    )
+    if not production:
+        return {"has_data": False, "fields": [], "message": ""}
+
+    fields = []
+    if (production.platform or "").strip():
+        fields.append("创作平台")
+    prompt_texts = [str((p.get("text") or "")) for p in (production.prompt or []) if isinstance(p, dict)]
+    if any(t.strip() for t in prompt_texts):
+        fields.append("提示词")
+    asset_count = db.query(ProductionAsset).filter(ProductionAsset.production_id == production.id).count()
+    if asset_count:
+        fields.append("资产")
+    char_count = db.query(ProductionCharacter).filter(ProductionCharacter.production_id == production.id).count()
+    if char_count:
+        fields.append("人物")
+    if (production.video_file or "").strip():
+        fields.append("成片")
+    if (production.reference_url or "").strip():
+        fields.append("参考视频")
+    if (production.publish_platform or "").strip():
+        fields.append("发布平台")
+    if (production.publish_account_id):
+        fields.append("发布账号")
+    if (production.remark or "").strip():
+        fields.append("备注")
+    if production.duration is not None:
+        fields.append("时长")
+
+    has_data = bool(fields)
+    message = (
+        f"该创意的视频创作记录已填写「{'、'.join(fields)}」，取消排期会一并删除这条制作记录，且无法恢复，确定继续吗？"
+        if has_data
+        else ""
+    )
+    return {"has_data": has_data, "fields": fields, "message": message}
+
+
 @router.post("/{idea_id}/cancel-plan", response_model=IdeaDetailOut)
 def cancel_plan(
     idea_id: int,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """创作计划弹窗确认取消排期：状态回退「未使用」，清空计划字段并移除制作记录。"""
+    """创作计划弹窗确认取消排期：状态回退「未使用」，清空计划字段并移除制作记录。
+
+    前端已在取消前调用 /cancel-plan-check：制作记录填写了资产/平台/提示词等数据时
+    仅做二次确认，确认后一并清理制作记录及其关联数据；未填写则直接回退。
+    """
     idea = db.query(Idea).get(idea_id)
     if not idea:
         raise HTTPException(status_code=404, detail="创意不存在")
@@ -816,11 +885,24 @@ def cancel_plan(
     idea.priority = 2
     idea.planned_at = None
     idea.updated_at = datetime.now()
-    production = db.query(Production).filter(Production.idea_id == idea.id).first()
+    production = (
+        db.query(Production)
+        .filter(Production.idea_id == idea.id, Production.is_deleted.is_(False))
+        .first()
+    )
     if production:
-        # 仅清理尚未产生发布数据的制作记录
-        has_stat = db.query(PublishStat).filter(PublishStat.production_id == production.id).count()
-        if not has_stat:
+        # 已关联发布数据的记录不删除（状态不会到这里，仅作兜底保护）
+        has_binding = (
+            db.query(PublishStat).filter(PublishStat.production_id == production.id).count() > 0
+            or bool(production.published_video_id)
+        )
+        if not has_binding:
+            # 解除采集作品关联，避免留下指向已删制作记录的孤儿数据
+            from ..models import DouyinImport
+            db.query(DouyinImport).filter(DouyinImport.production_id == production.id).update(
+                {DouyinImport.production_id: None}, synchronize_session=False
+            )
+            # assets / links 由 relationship 的 delete-orphan 级联清理
             db.delete(production)
 
     db.commit()
