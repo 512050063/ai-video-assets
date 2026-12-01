@@ -83,19 +83,19 @@
                   <span v-else class="adm-cell-text adm-cell-text--clamp2" :title="row.title || '未命名'">
                     {{ row.title || '未命名' }}
                   </span>
-                  <!-- 第二行：绑定的创意灵感视频名称；未绑定显示「未配置」，点击可匹配 -->
+                  <!-- 第二行：绑定的创意灵感视频名称；未绑定显示「创意关联」，点击可匹配 -->
                   <span
                     v-if="row.import_id"
                     class="pub-ref-name"
                     :class="{ 'is-unset': !row.reference_title, 'is-clickable': !!row.reference_title }"
-                    :title="row.reference_title ? `创意视频名称：${row.reference_title} · 点击重新匹配` : '点击匹配视频创作中待发布的记录'"
+                    :title="row.reference_title ? `创意关联：${row.reference_title} · 点击重新匹配` : '点击匹配视频创作中待发布的记录'"
                     @click="openMatchDialog(row)"
-                  >{{ row.reference_title || '未配置' }}</span>
-                  <span v-else class="pub-ref-name is-unset-static">{{ row.reference_title || '未配置' }}</span>
-                  <!-- 第三行：@创作者 + 分类；未绑定显示「未配置」 -->
+                  >{{ row.reference_title || '创意关联' }}</span>
+                  <span v-else class="pub-ref-name is-unset-static">{{ row.reference_title || '创意关联' }}</span>
+                  <!-- 第三行：@创作者 + 分类；未绑定显示「@创作 + 类型」占位 -->
                   <div class="pub-ref-meta">
                     <template v-if="row.reference_title">
-                      <span class="pub-ref-author" :title="row.owner_name || '未配置'">@{{ row.owner_name || '未配置' }}</span>
+                      <span class="pub-ref-author" :title="row.owner_name || '@创作'">@{{ row.owner_name || '创作' }}</span>
                       <OptionBadge
                         v-if="row.category_name"
                         :name="row.category_name"
@@ -105,7 +105,10 @@
                         class="pub-ref-cat"
                       />
                     </template>
-                    <span v-else class="pub-ref-meta-unset">未配置</span>
+                    <template v-else>
+                      <span class="pub-ref-author">@创作</span>
+                      <span class="pub-ref-cat-placeholder">类型</span>
+                    </template>
                   </div>
                 </div>
               </div>
@@ -1254,6 +1257,17 @@ onMounted(async () => {
   max-width: 88px;
   min-width: 0;
   flex-shrink: 0;
+}
+.pub-ref-cat-placeholder {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: clamp(9px, 0.6875vw, 11px);
+  line-height: 1;
+  color: var(--adm-text-placeholder, #a8abb2);
+  background: rgba(148, 163, 184, 0.12);
 }
 .pub-ref-meta-unset { color: var(--adm-text-placeholder); }
 .pub-title-link { color: inherit; text-decoration: none; }
