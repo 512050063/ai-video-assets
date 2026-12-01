@@ -55,12 +55,12 @@
 
     <!-- 汇总 KPI -->
     <div class="stat-row">
-      <StatCard label="累计播放" :value="total.plays || 0" :icon="VideoPlay" tone="blue" :sub-label="`${selectedAccountLabel} · ${summary.count || 0} 条`" />
-      <StatCard label="累计点赞" :value="total.likes || 0" :icon="Star" tone="coral" :sub-label="`${selectedAccountLabel} · 点赞`" />
-      <StatCard label="累计评论" :value="total.comments || 0" :icon="ChatDotRound" tone="lilac" :sub-label="`${selectedAccountLabel} · 评论`" />
-      <StatCard label="累计收藏" :value="total.collects || 0" :icon="Star" tone="lilac" :sub-label="`${selectedAccountLabel} · 收藏`" />
-      <StatCard label="累计转发" :value="total.shares || 0" :icon="Share" tone="mint" :sub-label="`${selectedAccountLabel} · 转发`" />
-      <StatCard label="粉丝数量" :value="total.followers || 0" :icon="UserFilled" tone="amber" :sub-label="`${selectedAccountLabel} · 粉丝`" />
+      <StatCard label="累计播放" :value="total.plays || 0" :icon="VideoPlay" tone="blue" :sub-label="`共 ${summary.count || 0} 条作品`" />
+      <StatCard label="累计点赞" :value="total.likes || 0" :icon="Star" tone="coral" />
+      <StatCard label="累计评论" :value="total.comments || 0" :icon="ChatDotRound" tone="lilac" />
+      <StatCard label="累计收藏" :value="total.collects || 0" :icon="Star" tone="lilac" />
+      <StatCard label="累计转发" :value="total.shares || 0" :icon="Share" tone="mint" />
+      <StatCard label="粉丝数量" :value="total.followers || 0" :icon="UserFilled" tone="amber" />
     </div>
 
     <el-card shadow="never" class="adm-card adm-card--table" :class="{ 'is-loading': loading }">
@@ -332,7 +332,9 @@
     <div class="auto-body">
       <div class="auto-query">
         <!-- 账号在进入弹窗前已由当前账号标签确定，这里只展示，不再提供切换 -->
-        <div class="auto-account-static" :title="currentAutoAccount?.name || '当前账号'">
+        <div class="auto-account-static" :title="`当前采集账号：${currentAutoAccount?.name || auto.accountLabel || '当前账号'}`">
+          <span class="auto-account-static-label">当前账号</span>
+          <span class="auto-account-static-divider" aria-hidden="true"></span>
           <img
             v-if="currentAutoAccount?.avatar"
             class="auto-account-avatar"
@@ -586,10 +588,6 @@ const page = ref(1)
 
 // 各单号单独管理：不再提供「全部账号」聚合标签；头像取自账号资料
 const accountTabs = computed(() => accounts.value.map((a) => ({ key: a.key, name: a.name, avatar: a.avatar || '' })))
-const selectedAccountLabel = computed(() => {
-  const tab = accountTabs.value.find((t) => t.key === selectedAccount.value)
-  return tab ? tab.name : '当前账号'
-})
 
 const statusTabs = computed(() => [
   {
@@ -1591,20 +1589,34 @@ onMounted(async () => {
 .auto-query { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 /* 采集弹窗账号：进入弹窗前已选定，只读展示头像 + 账号名 */
 .auto-account-static {
-  display: inline-flex; align-items: center; gap: 4px;
-  min-height: 32px; max-width: 240px; padding: 0 4px;
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 34px; max-width: 270px; padding: 0 10px;
+  border: 1px solid rgba(123, 163, 209, 0.38);
+  border-color: color-mix(in srgb, var(--adm-blue) 38%, transparent);
+  border-radius: 9px;
+  background: var(--adm-blue-bg, #eef4ff);
+  box-shadow: 0 1px 6px rgba(31, 71, 117, 0.07);
   color: var(--adm-text-primary);
 }
+.auto-account-static-label {
+  flex-shrink: 0; font-size: clamp(9.5px, 0.6875vw, 11px);
+  font-weight: 500; color: var(--adm-text-secondary);
+}
+.auto-account-static-divider {
+  flex-shrink: 0; width: 1px; height: 13px;
+  background: rgba(123, 163, 209, 0.34);
+  background: color-mix(in srgb, var(--adm-blue) 34%, transparent);
+}
 .auto-account-static strong {
-  font-size: clamp(11px, 0.8125vw, 13px); font-weight: 650;
+  font-size: clamp(12px, 0.875vw, 14px); font-weight: 700;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .auto-account-avatar {
-  flex-shrink: 0; width: 20px; height: 20px; border-radius: 6px; object-fit: cover;
-  display: inline-grid; place-items: center; margin-right: 2px;
-  font-size: 10px; color: var(--adm-text-secondary); background: rgba(91, 143, 249, 0.14);
+  flex-shrink: 0; width: 22px; height: 22px; border-radius: 7px; object-fit: cover;
+  display: inline-grid; place-items: center;
+  font-size: 11px; color: var(--adm-text-secondary); background: rgba(91, 143, 249, 0.14);
 }
-.auto-account-avatar :deep(svg) { width: 12px; height: 12px; }
+.auto-account-avatar :deep(svg) { width: 13px; height: 13px; }
 .auto-config {
   padding: 10px 12px;
   border-radius: 10px;
