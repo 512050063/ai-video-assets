@@ -333,8 +333,6 @@
       <div class="auto-query">
         <!-- 账号在进入弹窗前已由当前账号标签确定，这里只展示，不再提供切换 -->
         <div class="auto-account-static" :title="`当前采集账号：${currentAutoAccount?.name || auto.accountLabel || '当前账号'}`">
-          <span class="auto-account-static-label">当前账号</span>
-          <span class="auto-account-static-divider" aria-hidden="true"></span>
           <img
             v-if="currentAutoAccount?.avatar"
             class="auto-account-avatar"
@@ -1588,35 +1586,26 @@ onMounted(async () => {
 .auto-body { display: flex; flex-direction: column; gap: 14px; }
 .auto-query { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 /* 采集弹窗账号：进入弹窗前已选定，只读展示头像 + 账号名 */
+/* 采集弹窗账号：与「采集条数」控件同款轻量表单样式，只读不切换 */
 .auto-account-static {
   display: inline-flex; align-items: center; gap: 6px;
-  height: 34px; max-width: 270px; padding: 0 10px;
-  border: 1px solid rgba(123, 163, 209, 0.38);
-  border-color: color-mix(in srgb, var(--adm-blue) 38%, transparent);
-  border-radius: 9px;
-  background: var(--adm-blue-bg, #eef4ff);
-  box-shadow: 0 1px 6px rgba(31, 71, 117, 0.07);
+  box-sizing: border-box;
+  height: 32px; max-width: 240px; padding: 0 10px;
+  border-radius: 8px;
+  background: var(--adm-input-bg, #fff);
+  box-shadow: 0 0 0 1px var(--adm-border-dark) inset;
   color: var(--adm-text-primary);
 }
-.auto-account-static-label {
-  flex-shrink: 0; font-size: clamp(9.5px, 0.6875vw, 11px);
-  font-weight: 500; color: var(--adm-text-secondary);
-}
-.auto-account-static-divider {
-  flex-shrink: 0; width: 1px; height: 13px;
-  background: rgba(123, 163, 209, 0.34);
-  background: color-mix(in srgb, var(--adm-blue) 34%, transparent);
-}
 .auto-account-static strong {
-  font-size: clamp(12px, 0.875vw, 14px); font-weight: 700;
+  font-size: clamp(12px, 0.875vw, 13px); font-weight: 600;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .auto-account-avatar {
-  flex-shrink: 0; width: 22px; height: 22px; border-radius: 7px; object-fit: cover;
+  flex-shrink: 0; width: 20px; height: 20px; border-radius: 6px; object-fit: cover;
   display: inline-grid; place-items: center;
-  font-size: 11px; color: var(--adm-text-secondary); background: rgba(91, 143, 249, 0.14);
+  font-size: 10px; color: var(--adm-text-secondary); background: rgba(91, 143, 249, 0.14);
 }
-.auto-account-avatar :deep(svg) { width: 13px; height: 13px; }
+.auto-account-avatar :deep(svg) { width: 12px; height: 12px; }
 .auto-config {
   padding: 10px 12px;
   border-radius: 10px;
