@@ -232,8 +232,6 @@ def list_ideas(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    # 惰性自动流转：排期时间到的「已排期」创意自动进「制作中」
-    _promote_due_ideas(db)
     q = db.query(Idea).options(joinedload(Idea.owner))
     # 软删除：隐藏记录不出现在任何列表
     q = q.filter(Idea.is_deleted.is_(False))
@@ -430,7 +428,6 @@ def get_idea(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    _promote_due_ideas(db)
     idea = db.query(Idea).get(idea_id)
     if not idea:
         raise HTTPException(status_code=404, detail="创意不存在")
@@ -644,55 +641,29 @@ def update_idea(
     return _to_detail(idea, user, db)
 
 
-# 全流程 6 态：未使用 / 已排期 / 制作中 / 待发布 / 废弃 / 已完成（「已完成」展示为已发布）
-# 「备选库」改为独立备选标记 is_backup，不再是流程状态。
-# 创意灵感页状态标签只在「未使用 / 已排期」间切换；创作计划弹窗保存后进入「已排期」；
-# 排期日期到（planned_at 的日期 <= 今天）由惰性任务 _promote_due_ideas 自动推进到「制作中」。
-# 前端只选日期，后端存成当天 23:59:59，因此必须按「日期」而非精确时刻判断，
-# 否则用户排期到今天时，当天全天都会停留在「已排期」，与预期不符。
+# 全流程状态：未使用 / 制作中 / 待发布 / 废弃 / 已完成（「已完成」展示为已发布）
+# 「已排期」仅保留给历史数据兼容，新流程不再产生该状态：创作计划保存后立即生成制作记录并进入「制作中」。
+# planned_at 语义为「发布日期」，只用于排期展示与更新提醒，不再控制制作何时开始，可提前做到「待发布」。
+# 「备选库」为独立备选标记 is_backup，不是流程状态。
 IDEA_STATUSES = ("未使用", "已排期", "制作中", "待发布", "废弃", "已完成")
-# 创意灵感页状态标签可直接切换的状态（制作及以后由到期任务/视频创作页控制）
+# 兼容历史「未使用 / 已排期」互切接口（当前界面状态位已改为备选标记）
 IDEA_STATUS_DIRECT = ("未使用", "已排期")
 
 
-def _promote_due_ideas(db: Session) -> int:
-    """惰性自动流转：排期日期已到的「已排期」创意 → 「制作中」并生成制作记录。
-
-    前端排期只选日期（存为当天 23:59:59），因此按日期比较：排期日期 <= 今天即可流转。
-    在列表/详情查询时调用，避免依赖后台定时任务；返回本次推进的条数。
-    """
-    today_end = datetime.now().replace(hour=23, minute=59, second=59, microsecond=999999)
-    due = (
-        db.query(Idea)
-        .filter(
-            Idea.status == "已排期",
-            Idea.is_deleted.is_(False),
-            Idea.planned_at.isnot(None),
-            Idea.planned_at <= today_end,
-        )
-        .all()
-    )
-    if not due:
-        return 0
-    system_user = db.query(User).order_by(User.id).first()
-    for idea in due:
-        idea.status = "制作中"
-        idea.updated_at = datetime.now()
-        _ensure_production(idea, system_user, db)
-    db.commit()
-    return len(due)
-
-
 def _ensure_production(idea: Idea, user: User, db: Session):
-    """状态推进到「制作中」时，自动生成一条制作记录（幂等）。
+    """进入「制作中」时幂等生成一条制作记录。
 
-    开始时间 produced_at 取创作计划里填的排期时间 planned_at；未填时回退为当前时间。
+    produced_at 取当前时间；planned_at 是发布日期，不能当作制作开始时间。
     """
-    existing = db.query(Production).filter(Production.idea_id == idea.id).first()
+    existing = (
+        db.query(Production)
+        .filter(Production.idea_id == idea.id, Production.is_deleted.is_(False))
+        .first()
+    )
     if existing:
-        # 已存在时补一次开始时间（历史记录可能为空，或用户后来补填了排期日期）
-        if existing.produced_at is None and idea.planned_at is not None:
-            existing.produced_at = idea.planned_at
+        # 已存在时只补开始时间，不覆盖已有进度（发布日期与制作开始无关）
+        if existing.produced_at is None:
+            existing.produced_at = datetime.now()
         return existing
     production = Production(
         title=idea.title or "",
@@ -702,7 +673,7 @@ def _ensure_production(idea: Idea, user: User, db: Session):
         idea_id=idea.id,
         category_id=idea.category_id,
         status="制作中",
-        produced_at=idea.planned_at or datetime.now(),
+        produced_at=datetime.now(),
         created_at=datetime.now(),
         updated_at=datetime.now(),
         owner_id=idea.creator_id or user.id,
@@ -718,10 +689,10 @@ def update_idea_status(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """创意灵感页点击状态标签切换：仅在「未使用 / 已排期」之间互切。
+    """兼容历史状态标签：仅在「未使用 / 已排期」之间互切。
 
-    「制作中」及以后的状态由创作计划弹窗（/arrange）保存后进「已排期」，
-    排期时间到自动流转到「制作中」，不通过本接口直接设置。
+    新流程由创作计划（/arrange）保存后立即生成制作记录并进入「制作中」，
+    本接口不再承担推进制作流程的职责。
     """
     idea = db.query(Idea).get(idea_id)
     if not idea:
@@ -730,7 +701,7 @@ def update_idea_status(
     if status not in IDEA_STATUS_DIRECT:
         raise HTTPException(
             status_code=400,
-            detail="创意灵感只能切换「未使用 / 已排期」，制作中由排期时间自动推进",
+            detail="该接口仅兼容历史「未使用 / 已排期」互切，制作请在创作计划中开始",
         )
     # 仅初始态可点状态标签切换；制作中及以后由创作计划/视频创作/发布数据控制
     if idea.status not in IDEA_STATUS_DIRECT:
@@ -750,12 +721,13 @@ def arrange_idea(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """创作计划弹窗：设置紧急程度 / 创作人 / 制作时间，保存后状态进入「已排期」。
+    """创作计划弹窗：设置紧急程度 / 创作人 / 发布日期，保存后立即开始制作。
 
     - 拥有「编辑创意」按钮权限即可操作，不限定归属人。
     - 字段缺省保持原值；显式传 null 清空对应字段。
     - 创作人为独立字段 creator_id（负责制作视频的人）。
-    - 保存后状态 = 已排期；排期时间到由 _promote_due_ideas 自动推进到「制作中」并生成制作记录。
+    - planned_at 为「发布日期」，只用于排期展示与更新提醒，不再控制制作何时开始。
+    - 保存后立即幂等生成制作记录并进入「制作中」，可提前做到「待发布」再等发布。
     """
     idea = db.query(Idea).get(idea_id)
     if not idea:
@@ -784,9 +756,20 @@ def arrange_idea(
                 raise HTTPException(status_code=404, detail="指定的创作人不存在")
             idea.creator_id = target.id
 
-    # 弹窗保存即排期完成：进入「已排期」，制作记录等排期时间到再自动生成
+    # 保存创作计划即开始制作：立即生成制作记录，发布日期不作为开始门槛。
+    # 若已有更靠后的制作进度，编辑计划不回退状态（创意状态是制作记录的投影）。
+    existing = (
+        db.query(Production)
+        .filter(Production.idea_id == idea.id, Production.is_deleted.is_(False))
+        .first()
+    )
     if "status" not in provided or data.status is None:
-        idea.status = "已排期"
+        if existing and existing.status in ("待发布", "废弃", "已完成"):
+            idea.status = existing.status
+        else:
+            idea.status = "制作中"
+    if idea.status == "制作中":
+        _ensure_production(idea, user, db)
 
     idea.updated_at = datetime.now()
     db.commit()
@@ -884,7 +867,7 @@ def schedule_idea(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """创意排期：直接在创意上记录优先级/创作时间并进入「已排期」（不再生成独立计划表）。"""
+    """兼容旧排期接口：写入优先级/发布日期并立即进入「制作中」、生成制作记录。"""
     require_create(user)
     require_permission(user, "ideas.schedule", db)
     idea = db.query(Idea).get(idea_id)
@@ -905,7 +888,8 @@ def schedule_idea(
         idea.category_id = data.category_id
     if "remark" in provided and data.remark:
         idea.remark = data.remark
-    idea.status = "已排期"
+    idea.status = "制作中"
+    _ensure_production(idea, user, db)
     idea.updated_at = datetime.now()
     db.commit()
     db.refresh(idea)

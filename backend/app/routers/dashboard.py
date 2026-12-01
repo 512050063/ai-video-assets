@@ -52,12 +52,6 @@ def summary(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    # 惰性自动流转：排期时间到的「已排期」创意进「制作中」
-    try:
-        from .ideas import _promote_due_ideas
-        _promote_due_ideas(db)
-    except Exception:
-        pass
     ideas = _collect(db, Idea, user, scope)
     productions = scope_filter(
         db.query(Production).options(selectinload(Production.stats)), Production, user, scope
@@ -224,7 +218,8 @@ def summary(
         "idea_backup": idea_backup,  # 备选标记数量
         "idea_counts": idea_counts,
         "schedule_total": idea_counts["已排期"] + idea_counts["制作中"],
-        "schedule_pending": idea_counts["已排期"],
+        # 「已排期」状态已取消，该字段改按发布日期统计：已定发布日期的创意数（含各制作阶段）
+        "schedule_pending": sum(1 for i in ideas if i.planned_at is not None),
         "schedule_in_progress": idea_counts["制作中"],
         "schedule_done": idea_counts["待发布"] + idea_counts["已完成"],
         "production_total": len(productions),
@@ -271,12 +266,6 @@ def creation_card(
     仅 statistics 创作任务使用创意的 creator_id（缺省回退 owner_id）与制作记录的 owner_id，
     与账号发布数据完全隔离；切换创作者不触发整页 /dashboard 请求。
     """
-    try:
-        from .ideas import _promote_due_ideas
-        _promote_due_ideas(db)
-    except Exception:
-        pass
-
     ideas_all = _collect(db, Idea, user, "all")
     productions_all = _collect(db, Production, user, "all")
 
@@ -381,7 +370,7 @@ def creation_card(
     published = prod_counts["已完成"] + prod_counts["已发布"]
     hero = {
         "idea_unused": idea_counts["未使用"],
-        "schedule_pending": idea_counts["已排期"],
+        "schedule_pending": sum(1 for i in ideas if i.planned_at is not None),
         "production_making": prod_counts["制作中"],
         "production_total": len(productions),
         "production_published": published,
@@ -393,7 +382,7 @@ def creation_card(
         "is_all": is_all,
         "creators": creator_options,
         "hero": hero,
-        "schedule_pending": idea_counts["已排期"],
+        "schedule_pending": hero["schedule_pending"],
         "production_making": prod_counts["制作中"],
         "production_pending_release": prod_counts["待发布"],
         "production_published": published,

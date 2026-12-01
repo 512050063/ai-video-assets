@@ -12,7 +12,7 @@
           <h2>{{ greeting }}，{{ auth.displayName || '管理员' }}</h2>
           <p>
             {{ creation.is_all ? '今日重点' : `${creatorFilterLabel} 重点` }}：{{ heroStats.idea_unused }} 条创意待排期 ·
-            {{ heroStats.schedule_pending }} 条创意待制作 ·
+            {{ heroStats.schedule_pending }} 条创意已定发布日期 ·
             {{ heroStats.production_making }} 条视频制作中
           </p>
         </div>
@@ -105,7 +105,7 @@
 
           <div class="section-caption">
             <span>近 14 天 · 排期与发布趋势</span>
-            <small>按排期日期 / 发布时间统计</small>
+            <small>按发布日期 / 发布时间统计</small>
           </div>
           <TrendChart :labels="chartLabels" :series="scheduleSeries" />
 
@@ -418,7 +418,7 @@ const heroStats = computed(() => creation.value.hero || { idea_unused: 0, schedu
 // 发布完成率由账号筛选控制，与创作者筛选无关
 const flowRate = computed(() => Number(card.value.flow_rate || 0))
 const scheduleKpis = computed(() => [
-  { label: '待制作', value: creation.value.schedule_pending || 0, tone: 'blue', icon: List },
+  { label: '已计划', value: creation.value.schedule_pending || 0, tone: 'blue', icon: List },
   { label: '制作中', value: creation.value.production_making || 0, tone: 'violet', icon: VideoCamera },
   { label: '待发布', value: creation.value.production_pending_release || 0, tone: 'amber', icon: Collection },
   { label: '已发布', value: creation.value.production_published || 0, tone: 'green', icon: VideoPlay }

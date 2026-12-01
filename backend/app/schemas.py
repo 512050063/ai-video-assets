@@ -942,8 +942,9 @@ class StatusUpdate(BaseModel):
 
 
 class IdeaArrangeIn(BaseModel):
-    """创作安排弹窗：状态 + 创作人 + 优先级 + 排期日期 一次提交。
+    """创作安排弹窗：状态 + 创作人 + 优先级 + 发布日期 一次提交。
     字段缺省（未出现在请求体）表示保持原值；显式传 null 表示清空。
+    保存后立即生成制作记录并进入「制作中」；发布日期仅用于展示与提醒。
     """
     status: Optional[str] = None
     creator_id: Optional[int] = None

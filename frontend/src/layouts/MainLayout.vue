@@ -205,7 +205,7 @@
           <span class="help-no">1</span>
           <div>
             <div class="help-title">创意灵感</div>
-            <div class="help-desc">粘贴抖音链接解析名称、话题标签与视频数据，点赞投票筛选，点状态标签推进流程；填写创作人、优先级与排期日期。</div>
+            <div class="help-desc">粘贴抖音链接解析名称、话题标签与视频数据，点赞投票筛选，填写创作人、优先级与发布日期。</div>
           </div>
         </div>
         <div class="help-step">

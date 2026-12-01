@@ -293,13 +293,15 @@ def run():
             "creator_id": creator_id, "priority": 1,
             "planned_at": "2026-12-01T00:00:00"
         })
-        ok("创作计划保存后进入已排期", code == 200 and isinstance(arr, dict)
-           and arr.get("status") == "已排期" and arr.get("priority") == 1
+        ok("创作计划保存后立即进入制作中", code == 200 and isinstance(arr, dict)
+           and arr.get("status") == "制作中" and arr.get("priority") == 1
            and arr.get("creator_id") == creator_id and arr.get("creator_name"),
            "code=%s arr=%s" % (code, {k: arr.get(k) for k in ("status", "priority", "creator_id", "creator_name")} if isinstance(arr, dict) else arr))
-        ok("创作计划返回制作时间且排期未到不生成制作记录", isinstance(arr, dict) and bool(arr.get("planned_at"))
-           and not arr.get("production_id"),
+        ok("创作计划保存后立即生成制作记录并保留发布日期", isinstance(arr, dict)
+           and bool(arr.get("planned_at")) and bool(arr.get("production_id")),
            "planned_at=%s production_id=%s" % (arr.get("planned_at"), arr.get("production_id")) if isinstance(arr, dict) else arr)
+        if isinstance(arr, dict) and arr.get("production_id"):
+            CREATED["productions"].append(arr["production_id"])
         code, arr_clear = req("PUT", "/ideas/%s/arrange" % idea_id, {"creator_id": None, "planned_at": None})
         ok("创作安排可清空创作人与日期", code == 200 and arr_clear.get("creator_id") is None
            and arr_clear.get("planned_at") is None,
@@ -336,11 +338,21 @@ def run():
            "votes=%s" % vlist.get("votes"))
         code, v404 = req("POST", "/ideas/999999/vote", {})
         ok("不存在的创意投票返回 404", code == 404, "code=%s" % code)
-        code, sch = req("POST", "/ideas/%s/schedule" % idea_id, {"priority": 1, "remark": "排期备注"})
-        ok("创意排期只更新创意不生成计划", code == 200 and sch.get("id") == idea_id
-           and sch.get("idea_id") == idea_id and sch.get("status") == "已排期", sch)
-        code, idea_after = req("GET", "/ideas/%s" % idea_id)
-        ok("排期后创意状态=已排期", idea_after.get("status") == "已排期", idea_after.get("status"))
+        # 兼容排期接口：另建未使用创意（原创意已进入制作中，排期接口只接未使用/历史已排期）
+        code, sched_idea = req("POST", "/ideas", {"title": PREFIX + "兼容排期创意", "tags": [], "author": PREFIX + "作者"})
+        sched_id = sched_idea.get("id") if isinstance(sched_idea, dict) else None
+        if sched_id:
+            CREATED["ideas"].append(sched_id)
+        code, sch = req("POST", "/ideas/%s/schedule" % sched_id, {"priority": 1, "remark": "排期备注"})
+        ok("兼容排期接口写入优先级并立即进入制作中", code == 200 and sch.get("id") == sched_id
+           and sch.get("idea_id") == sched_id and sch.get("status") == "制作中", sch)
+        code, idea_after = req("GET", "/ideas/%s" % sched_id)
+        ok("排期接口后创意状态=制作中并生成制作记录", idea_after.get("status") == "制作中"
+           and bool(idea_after.get("production_id")),
+           "status=%s prod=%s" % (idea_after.get("status"), idea_after.get("production_id")))
+        # 还原为未使用，避免测试数据残留在制作流程中
+        if sched_id:
+            req("POST", "/ideas/%s/cancel-plan" % sched_id)
         code, prod = req("POST", "/productions", {
             "title": PREFIX + "主线制作", "category_id": cat_id, "platform": "硬核",
             "prompt": [{"seg": "", "text": "主线提示词"}],
@@ -381,7 +393,7 @@ def run():
     ok("配置中心含发布平台", code == 200 and any(p.get("name") == "抖音" for p in setg.get("publish_platforms", [])),
        setg.get("publish_platforms"))
 
-    section("5.6 三菜单流程：5 态主线（去已排期）+ 创作计划 + 创作人/提交人分离")
+    section("5.6 三菜单流程：保存计划即制作（取消已排期）+ 创作人/提交人分离")
     code, me_admin = req("GET", "/auth/me")
     admin_id = me_admin.get("id")
     # 创作人用独立用户，提交人保持当前管理员，验证两个字段彻底分开
@@ -410,29 +422,32 @@ def run():
         ok("状态标签切到已排期", sc == 200 and sr.get("status") == "已排期", sr.get("status"))
         sc, sr = req("PUT", "/ideas/%s/status" % main_idea_id, {"status": "未使用"})
         ok("状态标签切回未使用", sc == 200 and sr.get("status") == "未使用", sr.get("status"))
-        # 创作计划弹窗：保存紧急程度/创作人/制作时间 → 进入「已排期」（制作时间未到，不生成制作记录）
+        # 创作计划弹窗：保存紧急程度/创作人/发布日期 → 立即进入「制作中」并生成制作记录（不受日期影响）
         sc, sr = req("PUT", "/ideas/%s/arrange" % main_idea_id, {
             "priority": 1, "creator_id": main_creator_id,
             "planned_at": "2099-12-02T10:30:00"})
-        ok("创作计划保存后进入已排期（未来时间不生成制作记录）", sc == 200
-           and sr.get("status") == "已排期" and not sr.get("production_id"),
-           sr.get("status") if isinstance(sr, dict) else sr)
-        # 取消排期：已排期 → 未使用，清空计划字段
+        ok("创作计划保存后立即进入制作中并生成记录（未来发布日期）", sc == 200
+           and sr.get("status") == "制作中" and bool(sr.get("production_id")),
+           "%s prod=%s" % (sr.get("status"), sr.get("production_id")) if isinstance(sr, dict) else sr)
+        if isinstance(sr, dict) and sr.get("production_id"):
+            CREATED["productions"].append(sr["production_id"])
+        # 取消计划：制作中 → 未使用，清空计划字段
         sc, cancel = req("POST", "/ideas/%s/cancel-plan" % main_idea_id)
-        ok("取消排期回退到未使用", sc == 200 and cancel.get("status") == "未使用",
+        ok("取消计划回退到未使用", sc == 200 and cancel.get("status") == "未使用",
            cancel.get("status") if isinstance(cancel, dict) else cancel)
-        ok("取消排期清空创作人与制作时间", cancel.get("creator_id") is None
+        ok("取消计划清空创作人与发布日期", cancel.get("creator_id") is None
            and cancel.get("planned_at") is None,
            "creator=%s planned=%s" % (cancel.get("creator_id"), cancel.get("planned_at")))
-        # 再次排期，制作时间设为过去 → 惰性查询触发自动流转到制作中并生成制作记录
+        # 再次保存计划，发布日期设为过去：不再按日期自动流转，保存时即为制作中
         sc, sr2 = req("PUT", "/ideas/%s/arrange" % main_idea_id, {
             "priority": 2, "creator_id": main_creator_id,
             "planned_at": "2020-01-03T09:00:00"})
-        ok("排期时间设为过去仍先记已排期", sc == 200 and sr2.get("status") == "已排期",
-           sr2.get("status") if isinstance(sr2, dict) else sr2)
+        ok("发布日期设为过去也直接是制作中（无到期自动流转）", sc == 200
+           and sr2.get("status") == "制作中" and bool(sr2.get("production_id")),
+           "%s prod=%s" % (sr2.get("status"), sr2.get("production_id")) if isinstance(sr2, dict) else sr2)
         code, making_detail = req("GET", "/ideas/%s" % main_idea_id)
         main_prod_id = making_detail.get("production_id")
-        ok("排期时间到自动流转到制作中并生成唯一制作记录",
+        ok("保存计划即生成唯一制作记录",
            making_detail.get("status") == "制作中" and bool(main_prod_id),
            "status=%s prod=%s" % (making_detail.get("status"), main_prod_id))
         if main_prod_id:
@@ -441,8 +456,8 @@ def run():
             ok("制作记录关联来源创意与创作人", mprod.get("idea_id") == main_idea_id
                and mprod.get("owner_id") == main_creator_id,
                "idea=%s owner=%s" % (mprod.get("idea_id"), mprod.get("owner_id")))
-            ok("开始时间取排期时间 planned_at", mprod.get("produced_at") is not None
-               and "T09:00:00" in str(mprod.get("produced_at")), mprod.get("produced_at"))
+            ok("开始时间取保存时当前时间，不取发布日期", mprod.get("produced_at") is not None
+               and "2020-01-03" not in str(mprod.get("produced_at")), mprod.get("produced_at"))
         # 创意列表范围筛选：my-plan 按创作人 creator_id 过滤（与提交人 owner_id 区分）
         code, planned_idea = req("POST", "/ideas", {
             "title": PREFIX + "我的计划创意", "tags": [], "author": PREFIX + "作者",

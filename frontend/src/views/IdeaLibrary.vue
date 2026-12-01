@@ -164,29 +164,29 @@
             </template>
           </el-table-column>
 
-          <!-- 创作计划：未使用显示默认图标；已排期/制作中显示优先级/创作人/制作时间（可点取消排期）；待发布/已完成只显示制作人+完成时间 -->
+          <!-- 创作计划：未使用显示默认图标；已排期(历史)/制作中显示优先级/创作人/发布日期（点击编辑计划）；待发布/已完成只显示制作人+完成时间 -->
           <el-table-column label="创作计划" min-width="150" align="center">
             <template #default="{ row }">
-              <!-- 未使用：默认图标，点击弹窗设置紧急程度 / 创作人 / 制作时间 -->
+              <!-- 未使用：默认图标，点击弹窗设置紧急程度 / 创作人 / 发布日期 -->
               <button
                 v-if="row.status === '未使用'"
                 type="button"
                 class="plan-icon-btn"
                 :disabled="!canEditStatus(row)"
-                :title="canEditStatus(row) ? '设置创作计划（进入已排期）' : '需要有编辑创意权限'"
+                :title="canEditStatus(row) ? '设置创作计划（保存后立即开始制作）' : '需要有编辑创意权限'"
                 @click="openPlan(row)"
               >
                 <el-icon :size="18"><Calendar /></el-icon>
               </button>
-              <!-- 已排期 / 制作中：优先级 + 创作人 + 制作时间；可点取消排期 -->
+              <!-- 已排期 / 制作中：优先级 + 创作人 + 发布日期；点击编辑计划 -->
               <button
                 v-else-if="['已排期', '制作中'].includes(row.status)"
                 type="button"
                 class="arrange-cell arrange-cell--btn"
                 :class="{ 'is-cancellable': canEditStatus(row) }"
                 :disabled="!canEditStatus(row)"
-                :title="canEditStatus(row) ? '点击取消排期' : row.creator_name || '未指定创作人'"
-                @click="openCancelPlan(row)"
+                :title="canEditStatus(row) ? '点击编辑创作计划（发布日期 / 创作人 / 优先级）' : row.creator_name || '未指定创作人'"
+                @click="openPlan(row)"
               >
                 <span class="arrange-priority">
                   <span class="arrange-priority-tag" :class="'is-p' + (row.priority || 2)">
@@ -435,13 +435,13 @@
       </template>
     </el-dialog>
 
-    <!-- 创作计划弹窗：设置紧急程度 / 创作人 / 制作时间，保存后进入已排期 -->
+    <!-- 创作计划弹窗：设置紧急程度 / 创作人 / 发布日期，保存后立即生成制作记录并进入制作中 -->
     <el-dialog v-model="plan.visible" width="min(520px, 52vw)" :close-on-click-modal="false">
       <template #header>
         <DialogHeader
           :icon="Calendar"
           title="创作计划"
-          :sub="`${plan.row?.title || '未命名创意'} · 设置后进入已排期，制作时间到自动开始制作`"
+          :sub="`${plan.row?.title || '未命名创意'} · ${['已排期', '制作中'].includes(plan.row?.status) ? '调整发布日期与创作安排，保存后立即生效' : '设置后立即开始制作，可提前做到待发布'}`"
           tone="blue"
         />
       </template>
@@ -462,20 +462,28 @@
             <el-option v-for="u in creatorOptions" :key="u.id" :label="u.display_name" :value="u.id" />
           </el-select>
         </el-form-item>
-        <el-form-item label="制作时间">
+        <el-form-item label="发布日期">
           <el-date-picker
             v-model="plan.form.planned_at"
             type="date"
             value-format="YYYY-MM-DD"
-            placeholder="请选择制作日期"
+            placeholder="请选择发布日期"
             style="width: 100%"
           />
-          <div class="form-tip">默认今日；到制作日期后自动进入「制作中」并生成制作记录</div>
+          <div class="form-tip">仅用于发布排期与更新提醒，不影响制作开始；保存后立即生成制作记录，可提前做到「待发布」</div>
         </el-form-item>
       </el-form>
       <template #footer>
+        <el-button
+          v-if="plan.row?.status === '已排期'"
+          type="danger"
+          plain
+          @click="openCancelPlan(plan.row)"
+        >取消计划</el-button>
         <el-button @click="plan.visible = false">取消</el-button>
-        <el-button type="primary" :loading="plan.saving" @click="savePlan">保存并排期</el-button>
+        <el-button type="primary" :loading="plan.saving" @click="savePlan">
+          {{ ['已排期', '制作中'].includes(plan.row?.status) ? '保存计划' : '保存并开始制作' }}
+        </el-button>
       </template>
     </el-dialog>
 
@@ -764,40 +772,48 @@ async function toggleBackup(row) {
   }
 }
 
-// 打开创作计划弹窗（初始态点图标）
+// 打开创作计划弹窗：未使用为新建，已排期(历史)/制作中为编辑已有计划
 function openPlan(row) {
   if (!canEditStatus(row)) return
   loadCreators()
   plan.row = row
-  plan.form = emptyPlanForm()
+  const editing = ['已排期', '制作中'].includes(row.status)
+  plan.form = editing
+    ? {
+        priority: row.priority || 2,
+        creator_id: row.creator_id || null,
+        planned_at: row.planned_at ? formatDate(row.planned_at) : ''
+      }
+    : emptyPlanForm()
   plan.visible = true
   nextTick(() => planFormRef.value?.clearValidate())
 }
 
-// 保存创作计划：设置紧急程度 / 制作人 / 制作时间 → 状态进「已排期」，排期时间到自动进制作中
+// 保存创作计划：设置紧急程度 / 制作人 / 发布日期 → 立即生成制作记录并进入「制作中」，可提前做到待发布
 async function savePlan() {
   if (!plan.row) return
   plan.saving = true
   try {
-    // 制作时间只选日期：归一到当天末尾，避免默认今日时刚排期就被到期任务立即流转到「制作中」
+    // 发布日期只选日期，统一存为当天末尾，便于列表与提醒按日期展示
     const payload = {
       ...plan.form,
       planned_at: plan.form.planned_at ? `${plan.form.planned_at}T23:59:59` : null
     }
     const { data } = await api.put(`/ideas/${plan.row.id}/arrange`, payload)
-    ElMessage.success(`已排期，状态更新为「${data.status}」`)
+    ElMessage.success(data.production_id ? '计划已保存，制作记录已生成，可随时推进到待发布' : `计划已保存，状态更新为「${data.status}」`)
     plan.visible = false
     await load()
   } catch (e) {
-    ElMessage.error(e.response?.data?.detail || '排期失败')
+    ElMessage.error(e.response?.data?.detail || '保存计划失败')
   } finally {
     plan.saving = false
   }
 }
 
-// 已排期/制作中点创作计划图标：确认是否取消排期
+// 历史「已排期」记录：从计划弹窗确认取消计划
 function openCancelPlan(row) {
   if (!canEditStatus(row)) return
+  plan.visible = false
   cancelPlanState.row = row
   cancelPlanState.visible = true
 }
@@ -1252,7 +1268,7 @@ watch(() => route.query.keyword, (kw) => {
 }
 .plan-icon-btn:disabled { cursor: default; opacity: 0.4; }
 
-/* 创作计划单元格：左优先级，右上创作人标签，右下排期日期 */
+/* 创作计划单元格：左优先级，右上创作人标签，右下发布日期 */
 .arrange-cell {
   display: flex;
   align-items: center;
@@ -1397,7 +1413,7 @@ watch(() => route.query.keyword, (kw) => {
 .vote-count { font-variant-numeric: tabular-nums; }
 
 /* 视频数据编辑：四个数字输入 */
-/* 编辑表单：创作计划（创作人 / 优先级 / 排期日期） */
+/* 编辑表单：创作计划（创作人 / 优先级 / 发布日期） */
 .plan-fields {
   width: 100%;
 }
