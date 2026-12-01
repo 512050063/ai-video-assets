@@ -502,6 +502,7 @@
 
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   ArrowDown, Camera, CircleCheckFilled, Clock, Connection, CopyDocument,
@@ -521,6 +522,8 @@ import {
 
 const perm = usePermissionStore()
 const settings = useSettingsStore()
+const route = useRoute()
+const router = useRouter()
 const loading = ref(false)
 const list = ref([])
 const keyword = ref('')
@@ -1193,8 +1196,19 @@ async function loadCreators() {
 onMounted(async () => {
   await settings.load()
   await loadCreators()
-  load()
+  await load()
   document.addEventListener('click', onDocClick)
+  // 首页「账号待更新 → 去登录」跳转过来时，自动打开该账号的登录弹窗
+  const loginId = Number(route.query.login || 0)
+  if (loginId) {
+    const target = list.value.find((row) => row.id === loginId)
+    if (target) {
+      loginAccount(target)
+      router.replace({ path: route.path, query: {} })
+    } else {
+      ElMessage.warning('未找到该账号，请手动点击状态标签登录')
+    }
+  }
 })
 onUnmounted(() => {
   document.removeEventListener('click', onDocClick)

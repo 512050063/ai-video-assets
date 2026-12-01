@@ -102,7 +102,10 @@
               <span class="upcoming-date">{{ row.date }}</span>
               <div class="upcoming-main">
                 <b :title="row.title">{{ row.title }}</b>
-                <small>{{ row.owner }} · {{ row.priority === 1 ? '高优先级' : row.priority === 3 ? '低优先级' : '中优先级' }}</small>
+                <small class="upcoming-owner">
+                  <span class="owner-tag" :style="personTagStyle(row.owner_color, 'outline')">{{ row.owner }}</span>
+                  · {{ row.priority === 1 ? '高优先级' : row.priority === 3 ? '低优先级' : '中优先级' }}
+                </small>
               </div>
               <span class="status-pill" :class="row.status === '制作中' ? 'is-making' : 'is-pending'">{{ row.status }}</span>
             </div>
@@ -133,13 +136,13 @@
 
           <div class="section-caption">
             <span>近 14 天 · 播放趋势</span>
-            <small>按数据快照日期统计</small>
+            <small>按作品发布时间统计 · 含采集数据</small>
           </div>
           <TrendChart :labels="chartLabels" :series="publishSeries" />
 
           <div class="section-caption section-caption--tight">
             <span>账号表现 TOP</span>
-            <small>按累计播放排序</small>
+            <small>{{ (data.account_ranking || []).length }} 个账号 · 按累计播放排序</small>
           </div>
           <div class="rank-list">
             <div v-for="(row, i) in data.account_ranking || []" :key="row.name" class="rank-row">
@@ -153,10 +156,11 @@
                   <b :title="row.name">{{ row.name }}</b>
                   <span class="rank-plays">{{ formatNumber(row.plays) }}</span>
                 </div>
+                <div class="rank-meta">{{ row.count || 0 }} 条作品 · {{ formatNumber(row.followers || 0) }} 粉丝</div>
                 <div class="rank-bar"><i :style="{ width: `${rankWidth(row.plays)}%` }"></i></div>
               </div>
             </div>
-            <div v-if="!(data.account_ranking || []).length" class="list-empty">暂无发布数据，去数据中心录入或采集</div>
+            <div v-if="!(data.account_ranking || []).length" class="list-empty">暂无已添加账号，去「我的账号」添加</div>
           </div>
 
           <div class="engagement">
@@ -170,24 +174,24 @@
     <!-- 账号更新提醒：属于发布数据的一条可执行动作 -->
     <section v-if="dueReminders.length" class="reminder-strip" v-loading="reminderLoading">
       <div class="reminder-head">
-        <span class="reminder-title"><el-icon :size="14"><Lightning /></el-icon> {{ dueReminders.length }} 个账号待更新</span>
+        <span class="reminder-title"><el-icon :size="14"><Lightning /></el-icon> {{ dueReminders.length }} 个账号待处理</span>
         <button class="panel-link" @click="router.push('/publish-accounts')">管理账号 <el-icon><ArrowRight /></el-icon></button>
       </div>
       <div class="reminder-track">
-        <div v-for="item in dueReminders.slice(0, 8)" :key="item.account_id" class="reminder-card">
+        <div v-for="item in dueReminders.slice(0, 8)" :key="item.account_id" class="reminder-card" :class="{ 'is-offline': item.is_offline }">
           <img v-if="item.avatar" :src="item.avatar" :alt="item.account_name" />
           <span v-else class="reminder-avatar-empty"><el-icon><User /></el-icon></span>
           <div class="reminder-copy">
             <b :title="item.account_name">{{ item.account_name }}</b>
-            <small>{{ item.update_rhythm || '日更' }} · {{ item.reason }}</small>
+            <small>{{ item.is_offline ? item.reason : `${item.update_rhythm || '日更'} · ${item.reason}` }}</small>
           </div>
           <el-button
             type="primary"
             size="small"
             class="reminder-btn"
             :loading="schedulingId === item.account_id"
-            @click="scheduleAccount(item)"
-          >排期</el-button>
+            @click="handleReminder(item)"
+          >{{ item.action_label || '排期' }}</el-button>
         </div>
       </div>
     </section>
@@ -220,7 +224,7 @@ import {
 } from '@element-plus/icons-vue'
 import PageHeader from '../components/PageHeader.vue'
 import TrendChart from '../components/ui/TrendChart.vue'
-import { api } from '../api'
+import { api, personTagStyle } from '../api'
 import { useAuthStore } from '../stores/auth'
 import { usePermissionStore } from '../stores/permission'
 import { useSettingsStore } from '../stores/settings'
@@ -467,6 +471,15 @@ async function loadReminders() {
   }
 }
 
+// 离线账号跳账号页并自动打开该账号的登录弹窗；普通到期账号仍走一键排期。
+function handleReminder(item) {
+  if (item.is_offline || item.kind === 'offline') {
+    router.push({ path: '/publish-accounts', query: { login: item.account_id } })
+    return
+  }
+  scheduleAccount(item)
+}
+
 async function scheduleAccount(item) {
   schedulingId.value = item.account_id
   try {
@@ -710,6 +723,8 @@ onUnmounted(() => {
 .upcoming-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .upcoming-main b { font-size: clamp(10.5px, 0.7812vw, 12.5px); color: var(--adm-text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .upcoming-main small { font-size: clamp(9px, 0.6875vw, 11px); color: var(--adm-text-secondary); }
+.upcoming-owner { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.owner-tag { padding: 1px 6px; border-radius: 5px; font-size: inherit; white-space: nowrap; }
 .status-pill {
   flex-shrink: 0; font-size: clamp(9px, 0.6875vw, 11px); padding: 3px 9px; border-radius: 999px;
 }
@@ -733,6 +748,7 @@ onUnmounted(() => {
 .rank-line { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .rank-line b { font-size: clamp(10.5px, 0.7812vw, 12.5px); color: var(--adm-text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank-plays { font-size: clamp(9.5px, 0.7188vw, 11.5px); font-weight: 700; color: var(--el-color-primary); flex-shrink: 0; }
+.rank-meta { margin-top: 3px; font-size: clamp(8.5px, 0.6562vw, 10.5px); color: var(--adm-text-placeholder); }
 .rank-bar { height: 5px; margin-top: 6px; border-radius: 999px; background: var(--adm-panel); overflow: hidden; }
 .rank-bar i {
   display: block; height: 100%; border-radius: 999px;
@@ -777,6 +793,8 @@ onUnmounted(() => {
   padding: 9px 11px; border-radius: 12px;
   background: var(--adm-card-bg, #fff); border: 1px solid var(--adm-border);
 }
+.reminder-card.is-offline { border-color: var(--color-border-danger, rgba(226, 75, 74, 0.45)); }
+.reminder-card.is-offline .reminder-btn { --el-button-bg-color: #d85a30; --el-button-border-color: #d85a30; }
 .reminder-card img, .reminder-avatar-empty {
   flex-shrink: 0; width: 32px; height: 32px; border-radius: 9px; object-fit: cover;
   display: grid; place-items: center; color: var(--adm-text-placeholder); background: var(--adm-panel);

@@ -14,6 +14,7 @@ from ..models import (
     PublishStat,
     User,
 )
+from .publish_stats import summary as publish_summary
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
@@ -70,8 +71,6 @@ def summary(
     idea_backup = 0
     # 内部状态沿用制作三态：制作中 / 待发布 / 已完成；兼容历史「已发布」
     prod_counts = {"制作中": 0, "待发布": 0, "已完成": 0, "已发布": 0}
-    plays_total = likes_total = comments_total = shares_total = 0
-    published_this_month = 0
     month_start = datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
     mine_productions = 0
@@ -86,13 +85,6 @@ def summary(
     for v in productions:
         prod_counts[v.status] = prod_counts.get(v.status, 0) + 1
         latest = _latest(v)
-        if latest:
-            plays_total += latest.plays or 0
-            likes_total += latest.likes or 0
-            comments_total += latest.comments or 0
-            shares_total += latest.shares or 0
-        if v.status in ("已发布", "已完成") and v.published_at and v.published_at >= month_start:
-            published_this_month += 1
         if v.owner_id == user.id:
             mine_productions += 1
             if v.status in ("已发布", "已完成"):
@@ -143,31 +135,56 @@ def summary(
             if idx is not None:
                 schedule_trend[idx][key] += 1
 
-    accounts = db.query(PublishAccount).all()
-    accounts_by_id = {a.id: a for a in accounts}
-    accounts_by_name = {a.name: a for a in accounts}
-    user_names = {u.id: u.nickname or u.username for u in db.query(User).all()}
-    account_ranking = {}
-    for v in productions:
-        latest = _latest(v)
-        if not latest:
+    # 发布数据统一复用「数据中心」汇总口径：
+    # - 同时纳入制作记录的最新快照与抖音采集行（此前首页只统计前者，漏掉全部采集数据）；
+    # - 账号列表以「我的账号」中已添加的账号为基准，未录入作品的账号也动态展示；
+    # - 隐藏/删除记录不计入 KPI，与数据中心保持一致。
+    stats = publish_summary(scope=scope, db=db, user=user)
+    totals = stats.get("total") or {}
+    plays_total = int(totals.get("plays") or 0)
+    likes_total = int(totals.get("likes") or 0)
+    comments_total = int(totals.get("comments") or 0)
+    shares_total = int(totals.get("shares") or 0)
+    published_this_month = 0
+
+    # 账号表现：以汇总返回的账号分组为准，按累计播放排序，空数据账号也保留
+    ranking = []
+    for group in stats.get("accounts") or []:
+        if not group.get("name"):
             continue
-        idx = _bucket(publish_trend, latest.recorded_at, trend_index)
-        if idx is not None:
-            publish_trend[idx]["plays"] += latest.plays or 0
-            publish_trend[idx]["likes"] += latest.likes or 0
-            publish_trend[idx]["count"] += 1
-        acc = accounts_by_name.get(latest.account or "")
-        if not acc and v.publish_account_id:
-            acc = accounts_by_id.get(v.publish_account_id)
-        name = acc.name if acc else (latest.account or "未分配账号")
-        row = account_ranking.setdefault(
-            name, {"name": name, "avatar": acc.avatar if acc else "", "plays": 0, "likes": 0, "count": 0}
+        recorded = int(group.get("plays") or 0) + int(group.get("likes") or 0) + int(group.get("count") or 0)
+        if recorded <= 0 and not group.get("is_registered"):
+            continue
+        ranking.append(
+            {
+                "name": group.get("name"),
+                "avatar": group.get("avatar") or "",
+                "plays": int(group.get("plays") or 0),
+                "likes": int(group.get("likes") or 0),
+                "count": int(group.get("count") or 0),
+                "followers": int(group.get("followers") or 0),
+                "is_registered": bool(group.get("is_registered")),
+            }
         )
-        row["plays"] += latest.plays or 0
-        row["likes"] += latest.likes or 0
-        row["count"] += 1
-    ranking = sorted(account_ranking.values(), key=lambda x: x["plays"], reverse=True)[:6]
+    ranking.sort(key=lambda x: x["plays"], reverse=True)
+    ranking = ranking[:6]
+
+    # 趋势图：按数据中心同一批正常记录的发布时间分桶，避免与 KPI 总量口径打架
+    for item in stats.get("items") or []:
+        if item.get("data_status") not in (None, "正常"):
+            continue
+        published_at = item.get("published_at")
+        if published_at and published_at >= month_start:
+            published_this_month += 1
+        idx = _bucket(publish_trend, published_at, trend_index)
+        if idx is not None:
+            publish_trend[idx]["plays"] += int(item.get("plays") or 0)
+            publish_trend[idx]["likes"] += int(item.get("likes") or 0)
+            publish_trend[idx]["count"] += 1
+
+    user_rows = db.query(User).all()
+    user_names = {u.id: u.nickname or u.username for u in user_rows}
+    user_colors = {u.id: u.tag_color for u in user_rows}
 
     upcoming = sorted(
         [i for i in ideas if i.status in ("已排期", "制作中")],
@@ -181,6 +198,7 @@ def summary(
             "priority": i.priority or 2,
             "date": i.planned_at.strftime("%m-%d") if i.planned_at else "待定",
             "owner": user_names.get(i.creator_id) or user_names.get(i.owner_id) or "未指定",
+            "owner_color": user_colors.get(i.creator_id) or user_colors.get(i.owner_id) or "",
             "cover": i.cover or "",
         }
         for i in upcoming
