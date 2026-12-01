@@ -193,25 +193,14 @@ def account_reminders(
         q = scope_filter(q, PublishAccount, user, scope)
     accounts = q.all()
 
-    # 批量取每个账号最近一次发布时间：制作记录 + 抖音采集作品（与发布数据页同源）
+    # 批量取每个账号最近一次发布时间，严格对齐发布数据页：
+    # 采集作品若已匹配制作记录，发布数据页用采集的 create_time 替代制作记录的 published_at，
+    # 因此这里也要跳过这些制作记录，否则会把「昨天发布」误算成「今天发布」。
     account_ids = [a.id for a in accounts]
     latest_published = {}
     if account_ids:
-        prod_rows = (
-            db.query(Production.publish_account_id, Production.published_at)
-            .filter(
-                Production.publish_account_id.in_(account_ids),
-                Production.status.in_(["已发布", "已完成"]),
-                Production.published_at.isnot(None),
-            )
-            .all()
-        )
-        for aid, published_at in prod_rows:
-            if aid not in latest_published or published_at > latest_published[aid]:
-                latest_published[aid] = published_at
-
         import_rows = (
-            db.query(DouyinImport.account_id, DouyinImport.create_time)
+            db.query(DouyinImport.account_id, DouyinImport.create_time, DouyinImport.production_id)
             .filter(
                 DouyinImport.account_id.in_(account_ids),
                 DouyinImport.create_time.isnot(None),
@@ -219,7 +208,10 @@ def account_reminders(
             )
             .all()
         )
-        for aid, create_time in import_rows:
+        matched_production_ids = set()
+        for aid, create_time, production_id in import_rows:
+            if production_id:
+                matched_production_ids.add(production_id)
             try:
                 ts = int(create_time)
                 if ts > 10_000_000_000:  # 兼容毫秒级时间戳
@@ -227,6 +219,18 @@ def account_reminders(
                 published_at = datetime.fromtimestamp(ts)
             except (ValueError, OSError, TypeError):
                 continue
+            if aid not in latest_published or published_at > latest_published[aid]:
+                latest_published[aid] = published_at
+
+        prod_query = db.query(Production.publish_account_id, Production.published_at, Production.id).filter(
+            Production.publish_account_id.in_(account_ids),
+            Production.status.in_(["已发布", "已完成"]),
+            Production.published_at.isnot(None),
+            or_(Production.data_status != "删除", Production.data_status.is_(None)),
+        )
+        if matched_production_ids:
+            prod_query = prod_query.filter(Production.id.notin_(matched_production_ids))
+        for aid, published_at, _ in prod_query.all():
             if aid not in latest_published or published_at > latest_published[aid]:
                 latest_published[aid] = published_at
 

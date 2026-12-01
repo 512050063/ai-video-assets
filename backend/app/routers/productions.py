@@ -299,6 +299,7 @@ def list_productions(
     stage: str = "",
     platform: str = "",
     character_id: Optional[int] = None,
+    owner_id: Optional[int] = None,
     scope: str = "all",
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
@@ -316,6 +317,9 @@ def list_productions(
     # 软删除：隐藏记录不出现在列表
     q = q.filter(Production.is_deleted.is_(False))
     q = scope_filter(q, Production, user, scope)
+    if owner_id is not None:
+        # 创作成员筛选：制作记录归属人（创作人）
+        q = q.filter(Production.owner_id == owner_id)
     if keyword:
         like = f"%{keyword}%"
         q = q.filter(or_(Production.title.like(like), Production.remark.like(like)))

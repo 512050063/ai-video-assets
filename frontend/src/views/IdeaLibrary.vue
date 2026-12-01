@@ -21,15 +21,15 @@
           all-value="all"
           :options="USAGE_FILTER_OPTIONS.filter((u) => u.value !== 'all')"
           :icon="CircleCheckFilled"
-          style="width: 118px"
+          style="width: 150px"
         />
         <FilterSelect
           v-model="scope"
-          placeholder="成员范围"
+          placeholder="创意计划"
           all-value="all"
           :options="[{ value: 'mine', label: '我的创意' }, { value: 'planned', label: '我的计划' }]"
-          :icon="User"
-          style="width: 118px"
+          :icon="Calendar"
+          style="width: 150px"
           @change="load"
         />
         <el-button v-if="perm.can('ideas.create')" type="primary" :icon="Plus" @click="openCreate">收集创意</el-button>
@@ -514,8 +514,7 @@ import {
   Plus,
   Search,
   Star,
-  Timer,
-  User
+  Timer
 } from '@element-plus/icons-vue'
 import PageHeader from '../components/PageHeader.vue'
 import AppPagination from '../components/ui/AppPagination.vue'

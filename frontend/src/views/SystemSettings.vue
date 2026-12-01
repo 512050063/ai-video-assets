@@ -219,7 +219,7 @@
             all-value=""
             :options="logModules.map((m) => ({ value: m, label: m }))"
             :icon="Files"
-            style="width: 140px"
+            style="width: 160px"
             @change="onLogFilterChange"
           />
           <el-input

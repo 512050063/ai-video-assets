@@ -17,15 +17,7 @@
         <el-input v-model="keyword" placeholder="搜索人物名称" clearable style="width: 200px">
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
-        <FilterSelect
-          v-model="scope"
-          placeholder="成员范围"
-          all-value="all"
-          :options="[{ value: 'mine', label: '仅我的' }]"
-          :icon="User"
-          style="width: 120px"
-          @change="load"
-        />
+        <ScopeToggle v-model="scope" @change="load" />
       </template>
     </PageHeader>
 
@@ -199,7 +191,7 @@ import { CircleCheckFilled, Delete, Edit, Picture, Search, UploadFilled, User, W
 import PageHeader from '../components/PageHeader.vue'
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue'
 import DuplicateImageDialog from '../components/ui/DuplicateImageDialog.vue'
-import FilterSelect from '../components/ui/FilterSelect.vue'
+import ScopeToggle from '../components/ui/ScopeToggle.vue'
 import { api } from '../api'
 import { useAuthStore } from '../stores/auth'
 

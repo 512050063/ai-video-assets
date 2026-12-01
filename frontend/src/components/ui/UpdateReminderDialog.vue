@@ -37,9 +37,7 @@
             <span class="reminder-due" :style="taskStyle(item)">
               {{ item.task_label || (item.is_due ? '今天' : '明天') }} · {{ shortDate(item.due_date) }}
             </span>
-            <span class="reminder-owner" :style="personTagStyle(item.responsible_color, 'soft')">
-              {{ item.responsible_name || '未指定' }}
-            </span>
+            <span class="reminder-owner">@{{ item.responsible_name || '未指定' }}</span>
           </div>
           <div class="reminder-reason">{{ item.reason }}</div>
         </div>
@@ -71,7 +69,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Bell, CircleCheckFilled } from '@element-plus/icons-vue'
 import DialogHeader from './DialogHeader.vue'
-import { api, personTagStyle } from '../../api'
+import { api } from '../../api'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -230,7 +228,7 @@ watch(
   color: var(--adm-blue);
   background: var(--adm-blue-bg);
 }
-.reminder-due, .reminder-owner {
+.reminder-due {
   display: inline-flex;
   align-items: center;
   height: 18px;
@@ -238,7 +236,10 @@ watch(
   border-radius: 999px;
   font-weight: 600;
 }
-.reminder-owner { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reminder-owner {
+  max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-weight: 600; color: var(--adm-text-secondary);
+}
 .reminder-reason {
   margin-top: 3px;
   font-size: clamp(9.5px, 0.7188vw, 11.5px);

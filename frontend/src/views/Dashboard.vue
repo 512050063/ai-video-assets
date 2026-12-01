@@ -278,9 +278,7 @@
               <span class="reminder-due" :style="reminderTaskStyle(item)">
                 {{ item.task_label || (item.is_due ? '今天' : '明天') }} · {{ shortDueDate(item.due_date) }}
               </span>
-              <span class="reminder-owner" :style="personTagStyle(item.responsible_color, 'soft')">
-                {{ item.responsible_name || '未指定' }}
-              </span>
+              <span class="reminder-owner">@{{ item.responsible_name || '未指定' }}</span>
             </div>
           </div>
           <el-button
@@ -839,8 +837,8 @@ onUnmounted(() => {
 .panel-link:hover { text-decoration: underline; }
 /* 卡片内独立筛选：左侧按创作者，右侧按账号，互不混用 */
 .panel-head-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-.filter-select { width: 132px; }
-.filter-select--creator { width: 124px; }
+.filter-select { width: 150px; }
+.filter-select--creator { width: 150px; }
 /* ghost 外观由 FilterSelect 的 --ghost 变体统一处理，这里只保留头像与选项布局 */
 .filter-avatar {
   flex-shrink: 0; width: 18px; height: 18px; border-radius: 6px; object-fit: cover;
@@ -1006,13 +1004,18 @@ onUnmounted(() => {
   flex-shrink: 0; font-size: clamp(8.5px, 0.6562vw, 10.5px); font-weight: 600;
   color: var(--adm-text-secondary); background: var(--adm-panel); padding: 1px 5px; border-radius: 999px;
 }
-.reminder-due, .reminder-owner {
+.reminder-due {
   flex-shrink: 0; display: inline-flex; align-items: center; max-width: 110px;
   height: 17px; padding: 0 6px; border-radius: 999px;
   font-size: clamp(8.5px, 0.6562vw, 10.5px); font-weight: 600;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.reminder-owner { max-width: 82px; }
+.reminder-owner {
+  flex-shrink: 1; min-width: 0; max-width: 96px; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+  font-size: clamp(8.5px, 0.6562vw, 10.5px); font-weight: 600;
+  color: var(--adm-text-secondary);
+}
 .reminder-btn { flex-shrink: 0; height: 26px; padding: 0 10px; font-size: clamp(9.5px, 0.7188vw, 11.5px); }
 
 @media (max-width: 1200px) {

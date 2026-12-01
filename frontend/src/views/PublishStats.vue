@@ -8,21 +8,12 @@
     >
       <template #extra>
         <FilterSelect
-          v-model="scope"
-          placeholder="成员范围"
-          all-value="all"
-          :options="[{ value: 'mine', label: '仅我的' }]"
-          :icon="UserFilled"
-          style="width: 120px"
-          @change="load"
-        />
-        <FilterSelect
           v-model="dataStatus"
-          placeholder="数据状态"
+          placeholder="发布状态"
           all-value=""
           :options="DATA_STATUS_OPTIONS.map((s) => ({ value: s.value, label: s.label }))"
-          :icon="Connection"
-          style="width: 120px"
+          :icon="CircleCheckFilled"
+          style="width: 150px"
           @change="onStatusChange"
         />
         <el-button type="primary" :icon="VideoPlay" @click="openAutoFetch">获取抖音数据</el-button>
@@ -378,7 +369,7 @@
             { value: 20, label: '最近 20 条' }
           ]"
           :icon="VideoPlay"
-          style="width: 128px"
+          style="width: 150px"
         />
         <el-button type="primary" :loading="auto.loading" @click="fetchDouyinList">
           获取视频列表
@@ -552,7 +543,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ChatDotRound, Check, Clock, Connection, EditPen, Share, Star, TrendCharts, UserFilled, VideoPlay } from '@element-plus/icons-vue'
+import { ChatDotRound, Check, CircleCheckFilled, Clock, Connection, EditPen, Share, Star, TrendCharts, UserFilled, VideoPlay } from '@element-plus/icons-vue'
 import PageHeader from '../components/PageHeader.vue'
 import AppPagination from '../components/ui/AppPagination.vue'
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue'
@@ -734,7 +725,7 @@ async function load(isRetry = false) {
   loading.value = true
   try {
     const { data } = await api.get('/publish-stats/summary', {
-      params: { scope: scope.value, account_key: selectedAccount.value, data_status: dataStatus.value }
+      params: { scope: 'all', account_key: selectedAccount.value, data_status: dataStatus.value }
     })
     accounts.value = data.accounts || []
     statusCounts.value = data.status_counts || statusCounts.value
@@ -784,8 +775,6 @@ function onStatusChange() {
   load()
 }
 
-const scope = ref('all')
-
 /* -------------------------------------------------- 列表状态缓存：下拉框 + 账号 + 分页，切页返回后保留 */
 const LIST_STATE_KEY = 'publish-stats:list-state'
 
@@ -795,7 +784,6 @@ function restoreListState() {
     if (!raw) return
     const saved = JSON.parse(raw)
     if (!saved || typeof saved !== 'object') return
-    if (['all', 'mine'].includes(saved.scope)) scope.value = saved.scope
     if (saved.dataStatus === '' || DATA_STATUS_OPTIONS.some((s) => s.value === saved.dataStatus)) dataStatus.value = saved.dataStatus
     if (typeof saved.selectedAccount === 'string' && saved.selectedAccount) selectedAccount.value = saved.selectedAccount
     if (Number.isInteger(saved.page) && saved.page > 0) page.value = saved.page
@@ -806,7 +794,6 @@ function restoreListState() {
 function persistListState() {
   try {
     localStorage.setItem(LIST_STATE_KEY, JSON.stringify({
-      scope: scope.value,
       dataStatus: dataStatus.value,
       selectedAccount: selectedAccount.value,
       page: page.value,
@@ -816,7 +803,7 @@ function persistListState() {
 }
 
 // 多源 watch：任一筛选项或分页变化即写入缓存（Vue 会把同一次改动合并为一次回调）
-watch([scope, dataStatus, selectedAccount, page, PAGE_SIZE], persistListState)
+watch([dataStatus, selectedAccount, page, PAGE_SIZE], persistListState)
 
 function openRecord(row) {
   record.row = row
@@ -1114,7 +1101,7 @@ async function openMatchDialog(row) {
   matchDialog.loading = true
   matchDialog.visible = true
   try {
-    const matchParams = { scope: scope.value }
+    const matchParams = { scope: 'all' }
     if (matchDialog.currentId) matchParams.exclude_production_id = matchDialog.currentId
     const [{ data: list }, detail] = await Promise.all([
       api.get('/publish-stats/match-options', { params: matchParams }),

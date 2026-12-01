@@ -16,7 +16,7 @@
           all-value=""
           :options="settings.platformOptions.map((p) => ({ value: p.name, label: p.name, raw: p }))"
           :icon="Connection"
-          style="width: 130px"
+          style="width: 150px"
           @change="load"
         >
           <template #option="{ option }">
@@ -24,12 +24,12 @@
           </template>
         </FilterSelect>
         <FilterSelect
-          v-model="scope"
-          placeholder="成员范围"
+          v-model="creatorId"
+          placeholder="创作成员"
           all-value="all"
-          :options="[{ value: 'mine', label: '仅我的' }]"
+          :options="creatorOptions.map((c) => ({ value: c.id, label: c.display_name }))"
           :icon="User"
-          style="width: 120px"
+          style="width: 150px"
           @change="load"
         />
         <el-button
@@ -629,7 +629,8 @@ const loading = ref(false)
 const list = ref([])
 const keyword = ref('')
 const platform = ref('')
-const scope = ref('all')
+const creatorId = ref('all')
+const creatorOptions = ref([])
 const page = ref(1)
 const characterOptions = ref([])
 const confirm = reactive({ visible: false, loading: false, title: '', message: '', id: null })
@@ -767,7 +768,13 @@ async function load() {
   try {
     // 展示全部创作记录，四项统计直接由当前可见范围计算
     const { data } = await api.get('/productions', {
-      params: { keyword: keyword.value, platform: platform.value, scope: scope.value, page_size: 200 }
+      params: {
+        keyword: keyword.value,
+        platform: platform.value,
+        scope: 'all',
+        owner_id: creatorId.value === 'all' ? undefined : creatorId.value,
+        page_size: 200
+      }
     })
     list.value = data.items || []
   } catch (e) {
@@ -783,6 +790,16 @@ async function loadCharacters() {
     characterOptions.value = (data || []).filter((a) => (a.asset_type || 'character') === 'character')
   } catch (e) {
     characterOptions.value = []
+  }
+}
+
+// 创作成员：全部「创作」角色的活跃成员，供表格内筛选
+async function loadCreators() {
+  try {
+    const { data } = await api.get('/ideas/creator-options')
+    creatorOptions.value = Array.isArray(data) ? data : []
+  } catch (e) {
+    creatorOptions.value = []
   }
 }
 
@@ -1032,7 +1049,7 @@ async function doRemove() {
 
 onMounted(async () => {
   await settings.load()
-  await loadCharacters()
+  await Promise.all([loadCharacters(), loadCreators()])
   load()
 })
 </script>

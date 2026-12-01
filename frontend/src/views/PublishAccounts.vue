@@ -13,26 +13,17 @@
         </el-input>
         <FilterSelect
           v-model="platform"
-          placeholder="平台筛选"
+          placeholder="发布平台"
           all-value=""
           :options="publishPlatformOptions.map((p) => ({ value: p.name, label: p.name, raw: p }))"
           :icon="Connection"
-          style="width: 120px"
+          style="width: 150px"
           @change="load"
         >
           <template #option="{ option }">
             <OptionBadge :name="option.raw.name" :color="option.raw.color" :image="option.raw.image" :display="option.raw.display" />
           </template>
         </FilterSelect>
-        <FilterSelect
-          v-model="scope"
-          placeholder="数据范围"
-          all-value="all"
-          :options="[{ value: 'mine', label: '仅看我的' }]"
-          :icon="UserFilled"
-          style="width: 120px"
-          @change="load"
-        />
         <el-dropdown trigger="click" @command="onAddCommand">
           <el-button type="primary" :icon="Plus" :loading="loggingId !== null || scanning">
             添加账号<el-icon class="el-icon--right"><ArrowDown /></el-icon>
@@ -195,7 +186,7 @@
                       size="small"
                       effect="plain"
                       class="management-tag"
-                      :style="personTagStyle(row.responsible_color, 'soft')"
+                      :style="personTagStyle(row.responsible_color, 'outline')"
                     >
                       {{ row.responsible_name || '未指定' }}
                     </el-tag>
@@ -207,9 +198,7 @@
                         :key="c.id"
                         :command="c.id"
                         :disabled="c.id === row.responsible_id"
-                        :style="personTagStyle(c.tag_color, 'soft')"
                       >{{ c.display_name }}</el-dropdown-item>
-                      <el-dropdown-item v-if="row.responsible_id" command="" divided>清除责任人</el-dropdown-item>
                     </el-dropdown-menu>
                   </template>
                 </el-dropdown>
@@ -553,7 +542,6 @@ const loading = ref(false)
 const list = ref([])
 const keyword = ref('')
 const platform = ref('')
-const scope = ref('all')
 const page = ref(1)
 const pageSize = ref(10)
 
@@ -708,7 +696,7 @@ function deltaClass(v) {
 async function load() {
   loading.value = true
   try {
-    const { data } = await api.get('/publish-accounts', { params: { scope: scope.value } })
+    const { data } = await api.get('/publish-accounts', { params: { scope: 'all' } })
     list.value = Array.isArray(data) ? data : []
   } catch (e) {
     list.value = []
@@ -1135,14 +1123,13 @@ function onDocClick(event) {
 
 // 表格内行编辑：更新节奏 / 责任人，改后即保存
 async function patchAccount(row, patch) {
-  const before = { update_rhythm: row.update_rhythm, responsible_id: row.responsible_id }
-  Object.assign(row, patch)
   try {
     await api.put(`/publish-accounts/${row.id}`, patch)
     ElMessage.success('已保存')
   } catch (e) {
-    Object.assign(row, before)
     ElMessage.error(e.response?.data?.detail || '保存失败')
+  } finally {
+    // 直接切换后静态刷新，保证标签色与责任人名称来自最新数据
     await load()
   }
 }
