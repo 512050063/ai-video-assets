@@ -27,7 +27,8 @@
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item command="manual">手动添加</el-dropdown-item>
-              <el-dropdown-item command="douyin" divided>抖音扫码登录</el-dropdown-item>
+              <el-dropdown-item command="browser-douyin" divided>抖音浏览器登录（推荐）</el-dropdown-item>
+              <el-dropdown-item command="douyin">服务器扫码登录（备用）</el-dropdown-item>
               <el-dropdown-item command="video">视频扫码添加</el-dropdown-item>
             </el-dropdown-menu>
           </template>
@@ -404,6 +405,49 @@
       </div>
     </el-dialog>
 
+    <!-- 浏览器登录：用户在自己的 Chrome/Edge 完成扫码/人脸/手机号验证，扩展回传登录态 -->
+    <el-dialog
+      v-model="browserLoginVisible"
+      title="抖音浏览器登录"
+      width="min(520px, 52vw)"
+      class="edit-dialog"
+      :close-on-click-modal="false"
+      destroy-on-close
+    >
+      <div class="browser-login-body">
+        <div class="browser-login-steps">
+          <div class="browser-step">
+            <span class="browser-step-no">1</span>
+            <span>点击「打开抖音登录页」，在新标签页完成扫码、人脸或手机号验证。</span>
+          </div>
+          <div class="browser-step">
+            <span class="browser-step-no">2</span>
+            <span>确认抖音页面已登录，回到本窗口点击「导入登录态」。</span>
+          </div>
+          <div class="browser-step">
+            <span class="browser-step-no">3</span>
+            <span>扩展读取当前浏览器的抖音登录态并交给后端，随后自动同步资料与作品。</span>
+          </div>
+        </div>
+        <div class="browser-status" :class="bridgeReady ? 'is-ready' : 'is-missing'">
+          <span class="browser-status-dot"></span>
+          <span>{{ bridgeReady ? '登录助手已就绪' : '未检测到登录助手扩展' }}</span>
+          <el-button link type="primary" @click="detectBridge">重新检测</el-button>
+        </div>
+        <div v-if="!bridgeReady" class="browser-install">
+          首次使用请在 Chrome / Edge 地址栏打开 <code>chrome://extensions</code>，开启「开发者模式」，选择「加载已解压的扩展程序」，选中项目目录下的 <code>browser-extension</code> 文件夹，然后刷新本页。
+        </div>
+        <div v-if="browserMessage" class="browser-message">{{ browserMessage }}</div>
+      </div>
+      <template #footer>
+        <el-button @click="browserLoginVisible = false">取消</el-button>
+        <el-button :icon="Connection" @click="openDouyinTab">打开抖音登录页</el-button>
+        <el-button type="primary" :loading="browserImporting" :disabled="!bridgeReady" @click="importBrowserState">
+          导入登录态
+        </el-button>
+      </template>
+    </el-dialog>
+
     <!-- 删除确认 -->
     <ConfirmDialog
       v-model="confirmVisible"
@@ -459,6 +503,14 @@ const qrElapsed = ref(0)
 let qrElapsedTimer = null
 // 登录已确认、弹窗已关闭，但后台仍在补抓资料：此时轮询继续，且不触发 cancel
 const qrSyncing = ref(false)
+
+// 浏览器登录：用户在自己的浏览器完成验证，扩展导出 storageState 回传
+const browserLoginVisible = ref(false)
+const browserLoginAccountId = ref(null)
+const bridgeReady = ref(false)
+const browserImporting = ref(false)
+const browserMessage = ref('')
+
 const updatingId = ref(null)      // 行内更新中
 const snapshotVisible = ref(false)
 const snapshotLoading = ref(false)
@@ -584,6 +636,8 @@ function onAddCommand(cmd) {
   if (cmd === 'manual') {
     manualForm.value = { name: '', platform: '抖音', account_id: '', update_rhythm: '日更', note: '' }
     manualVisible.value = true
+  } else if (cmd === 'browser-douyin') {
+    openBrowserLogin()
   } else if (cmd === 'douyin') {
     loginNewAccount()
   } else if (cmd === 'video') {
@@ -820,6 +874,50 @@ async function pollRemoteLogin() {
   }
 }
 
+// 浏览器登录：前端新标签打开抖音，扩展导出登录态交给后端
+function detectBridge() {
+  bridgeReady.value = !!window.__AVM_DOUYIN_BRIDGE__?.getState
+}
+
+function openBrowserLogin(accountId = null) {
+  browserLoginAccountId.value = accountId
+  browserMessage.value = accountId ? '将把这个浏览器中的抖音登录态导入到所选账号。' : '将按抖音资料匹配已有账号或创建新账号。'
+  detectBridge()
+  browserLoginVisible.value = true
+}
+
+function openDouyinTab() {
+  window.open('https://www.douyin.com/', '_blank', 'noopener')
+  browserMessage.value = '抖音登录页已打开。完成验证后请回到本窗口点击「导入登录态」。'
+}
+
+async function importBrowserState() {
+  if (!bridgeReady.value) {
+    ElMessage.warning('请先安装并启用登录助手扩展，然后刷新本页')
+    return
+  }
+  browserImporting.value = true
+  browserMessage.value = '正在读取浏览器登录态…'
+  try {
+    const state = await window.__AVM_DOUYIN_BRIDGE__.getState(30000)
+    browserMessage.value = '登录态已读取，正在提交后端并同步资料…'
+    const { data } = await api.post('/douyin/login/import-state', {
+      account_id: browserLoginAccountId.value || undefined,
+      storage_state: state
+    })
+    ElMessage.success(data.message || '登录成功，正在同步账号资料')
+    browserLoginVisible.value = false
+    await load()
+    // 后端在后台补抓作品与快照，稍后自动刷新一次列表
+    setTimeout(() => load(), 6000)
+  } catch (e) {
+    browserMessage.value = e.response?.data?.detail || e.message || '导入失败'
+    ElMessage.error(browserMessage.value)
+  } finally {
+    browserImporting.value = false
+  }
+}
+
 // 抖音扫码登录：后端按登录用户自动建号或回填已有账号
 async function loginNewAccount() {
   if (loggingId.value !== null) return
@@ -843,11 +941,11 @@ async function loginAccount(row) {
       await load()
       return
     }
-    // 历史会话失效 → 走扫码登录
-    await startRemoteLogin(row.id)
+    // 历史会话失效 → 优先走浏览器登录（可处理人脸/手机号验证）
+    openBrowserLogin(row.id)
   } catch (e) {
-    // 恢复接口异常时也兜底走扫码
-    await startRemoteLogin(row.id)
+    // 恢复接口异常时也兜底走浏览器登录
+    openBrowserLogin(row.id)
   } finally {
     loggingId.value = null
   }
@@ -994,9 +1092,12 @@ onMounted(async () => {
   await loadCreators()
   load()
   document.addEventListener('click', onDocClick)
+  detectBridge()
+  window.addEventListener('avm-douyin-bridge-ready', detectBridge)
 })
 onUnmounted(() => {
   document.removeEventListener('click', onDocClick)
+  window.removeEventListener('avm-douyin-bridge-ready', detectBridge)
   clearQrTimer()
 })
 </script>
@@ -1164,6 +1265,69 @@ onUnmounted(() => {
   color: var(--adm-text-secondary);
   text-align: center;
 }
+
+/* 浏览器登录指引 */
+.browser-login-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.browser-login-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.browser-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: clamp(11px, 0.8125vw, 13px);
+  line-height: 1.6;
+  color: var(--adm-text-main, #334155);
+}
+.browser-step-no {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--adm-blue-bg, #eef4ff);
+  color: var(--el-color-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.browser-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--el-fill-color-light);
+  font-size: clamp(10.5px, 0.7812vw, 12.5px);
+  color: var(--adm-text-secondary);
+}
+.browser-status .el-button { margin-left: auto; padding: 0; height: auto; }
+.browser-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--el-color-danger);
+}
+.browser-status.is-ready .browser-status-dot { background: var(--el-color-success); }
+.browser-install,
+.browser-message {
+  font-size: clamp(10.5px, 0.7812vw, 12.5px);
+  line-height: 1.7;
+  color: var(--adm-text-secondary);
+}
+.browser-install code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--el-fill-color-light);
+  font-family: var(--font-mono, monospace);
+}
+.browser-message { color: var(--el-color-primary); }
 </style>
 
 <style>

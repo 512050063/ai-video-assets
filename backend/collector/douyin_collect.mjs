@@ -6,6 +6,7 @@
  *
  * action:
  * - login    打开浏览器供用户扫码 / 过滑块（DOYIN_QR_MODE=1 时无头并把二维码回传）
+ * - import-state  从浏览器扩展导出的 storageState 写入专属 profile 并校验登录态
  * - account  按抖音号 / 主页链接取账号资料
  * - videos   按主页链接 / sec_uid 取账号作品列表（播放数据）
  * - video    按作品链接取单条视频数据
@@ -27,6 +28,28 @@ const UA =
 
 function out(obj) {
   process.stdout.write(JSON.stringify(obj) + '\n')
+}
+
+/** 浏览器扩展导出的 Cookie 转 Playwright addCookies 需要的格式，并过滤非抖音域 */
+function normalizeImportedCookie(cookie) {
+  if (!cookie || !cookie.name || cookie.value === undefined || cookie.value === null) return null
+  const domain = String(cookie.domain || '').replace(/^\./, '').toLowerCase()
+  if (!/(^|\.)douyin\.com$/.test(domain)) return null
+  const rawSame = String(cookie.sameSite || '').toLowerCase()
+  const sameMap = {
+    no_restriction: 'None', none: 'None',
+    lax: 'Lax', strict: 'Strict', unspecified: 'Lax',
+  }
+  return {
+    name: String(cookie.name),
+    value: String(cookie.value),
+    domain,
+    path: String(cookie.path || '/'),
+    expires: typeof cookie.expires === 'number' ? cookie.expires : -1,
+    httpOnly: !!cookie.httpOnly,
+    secure: cookie.secure !== false,
+    sameSite: sameMap[rawSame] || 'Lax',
+  }
 }
 
 /** 远程扫码：把二维码图片作为独立事件行输出，不干扰最终 JSON 结果 */
@@ -476,6 +499,67 @@ async function main() {
           likes_count: (self && self.likes_count) || 0,
           video_count: (self && self.video_count) || 0,
           message: '历史登录态有效',
+        },
+      })
+      return
+    }
+
+    // import-state：用户在自己的浏览器完成扫码/人脸/手机号验证后，
+    // 由扩展导出 storageState，这里写入同一个持久化 profile 并校验登录态。
+    if (action === 'import-state') {
+      const state = payload.state || {}
+      const cookies = Array.isArray(state.cookies)
+        ? state.cookies.map(normalizeImportedCookie).filter(Boolean)
+        : []
+      const hasSession = cookies.some(
+        (c) => /^(sessionid|sessionid_ss)$/.test(c.name) && c.value
+      )
+      if (!hasSession) {
+        out({ ok: false, need_login: true, message: '导出的登录态未包含抖音会话 Cookie，请确认已在抖音页面完成登录' })
+        return
+      }
+      await context.addCookies(cookies)
+
+      const origins = Array.isArray(state.origins) ? state.origins : []
+      for (const item of origins) {
+        const origin = String((item && item.origin) || '').trim()
+        if (!/^https:\/\/([A-Za-z0-9-]+\.)*douyin\.com$/i.test(origin)) continue
+        const entries = Array.isArray(item.localStorage) ? item.localStorage : []
+        try {
+          await page.goto(origin + '/', { waitUntil: 'domcontentloaded', timeout: 45000 })
+          await page.evaluate((list) => {
+            for (const entry of list) {
+              if (entry && entry.name) localStorage.setItem(String(entry.name), String(entry.value || ''))
+            }
+          }, entries)
+        } catch (_) {
+          /* 单个子域不可用不影响其余登录态导入 */
+        }
+      }
+
+      await page.goto('https://www.douyin.com/', { waitUntil: 'domcontentloaded', timeout: 45000 })
+      const current = await context.cookies()
+      const logged = current.some((c) => /^(sessionid|sessionid_ss)$/.test(c.name) && c.value)
+      if (!logged) {
+        out({ ok: false, need_login: true, message: '导入后未检测到有效登录态，请重新导出完整的 storageState' })
+        return
+      }
+      let self = null
+      try {
+        self = await readSelfUser(page)
+      } catch (_) { /* 读不到资料不影响登录态判定 */ }
+      out({
+        ok: true,
+        data: {
+          logged_in: true,
+          name: (self && self.name) || '',
+          douyin_uid: (self && self.douyin_uid) || '',
+          sec_uid: (self && self.sec_uid) || '',
+          avatar: (self && self.avatar) || '',
+          followers_count: (self && self.followers_count) || 0,
+          likes_count: (self && self.likes_count) || 0,
+          video_count: (self && self.video_count) || 0,
+          message: '浏览器登录态已导入',
         },
       })
       return

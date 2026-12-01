@@ -394,6 +394,22 @@ class DouyinLoginIn(BaseModel):
     account_id: Optional[int] = None
 
 
+class DouyinImportStateIn(BaseModel):
+    """从 Chrome 扩展导入浏览器登录态；不传 account_id 时按资料匹配或新建账号。"""
+
+    account_id: Optional[int] = None
+    storage_state: dict
+
+
+class DouyinImportStateOut(BaseModel):
+    ok: bool
+    message: str = ""
+    account_id: Optional[int] = None
+    account_name: str = ""
+    created: bool = False
+    syncing: bool = False
+
+
 class DouyinVideoAccountIn(BaseModel):
     """视频扫码 / 粘贴视频链接：解析作者后建号。"""
 

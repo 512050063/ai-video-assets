@@ -27,6 +27,7 @@ from ..douyin_collector import (
     fetch_account,
     fetch_account_videos,
     fetch_video,
+    import_storage_state,
     login_douyin,
     new_temp_profile_key,
 )
@@ -38,6 +39,8 @@ from ..schemas import (
     DouyinAccountSyncOneIn,
     DouyinAccountSyncOut,
     DouyinAccountVideosIn,
+    DouyinImportStateIn,
+    DouyinImportStateOut,
     DouyinVideosBatchIn,
     DouyinLoginIn,
     DouyinStatsFetchIn,
@@ -1046,6 +1049,106 @@ def resume_login_from_profile(
         },
         "message": "已用历史登录态恢复在线" + ("；" + video_note if video_note else ""),
     }
+
+
+@router.post("/login/import-state", response_model=DouyinImportStateOut)
+def douyin_login_import_state(
+    data: DouyinImportStateIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """导入 Chrome 扩展导出的抖音登录态，复用现有建号 / 同步 / 快照流程。"""
+    raw = data.storage_state or {}
+    if not isinstance(raw, dict) or not isinstance(raw.get("cookies"), list):
+        raise HTTPException(status_code=400, detail="storageState 格式无效：缺少 cookies 数组")
+
+    clean_cookies = []
+    for item in raw.get("cookies") or []:
+        if not isinstance(item, dict) or not item.get("name") or item.get("value") is None:
+            continue
+        domain = str(item.get("domain") or "").lstrip(".").lower()
+        if not domain.endswith("douyin.com"):
+            # 只允许抖音域 Cookie 进入服务端 profile，避免扩展误导出其它站点凭据
+            continue
+        clean_cookies.append({
+            "name": str(item["name"]),
+            "value": str(item["value"]),
+            "domain": domain,
+            "path": str(item.get("path") or "/"),
+            "expires": item.get("expires") if isinstance(item.get("expires"), (int, float)) else -1,
+            "httpOnly": bool(item.get("httpOnly")),
+            "secure": item.get("secure") is not False,
+            "sameSite": str(item.get("sameSite") or ""),
+        })
+    if not any(c["name"] in ("sessionid", "sessionid_ss") and c["value"] for c in clean_cookies):
+        raise HTTPException(
+            status_code=400,
+            detail="未检测到抖音会话 Cookie，请确认扩展是在抖音已登录页面导出的 storageState",
+        )
+
+    clean_origins = []
+    for item in raw.get("origins") or []:
+        if not isinstance(item, dict):
+            continue
+        origin = str(item.get("origin") or "").strip()
+        if not origin.startswith("https://") or not origin.split("//", 1)[1].split("/", 1)[0].endswith("douyin.com"):
+            continue
+        entries = []
+        for entry in item.get("localStorage") or []:
+            if isinstance(entry, dict) and entry.get("name"):
+                entries.append({"name": str(entry["name"]), "value": str(entry.get("value") or "")})
+        clean_origins.append({"origin": origin, "localStorage": entries})
+
+    if data.account_id:
+        profile_key, _ = _account_profile(db, data.account_id)
+    else:
+        profile_key = new_temp_profile_key()
+
+    try:
+        result = import_storage_state(profile_key, {
+            "cookies": clean_cookies,
+            "origins": clean_origins,
+        })
+    except CollectError as exc:
+        raise HTTPException(status_code=400, detail=exc.message)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"导入登录态失败：{exc}")
+
+    db_local = SessionLocal()
+    try:
+        payload = _apply_login_result(
+            db_local, user.id, data.account_id, profile_key, result, defer_stats=True
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"保存登录态失败：{exc}")
+    finally:
+        db_local.close()
+
+    have_stats = any(int((payload.get("data") or {}).get(f) or 0) for f in ("video_count", "likes_count", "followers_count"))
+    sync_payload = dict(payload)
+    sync_payload["data"] = dict(payload.get("data") or {})
+    sec_uid = (result.get("sec_uid") or "").strip()
+    home_url = (result.get("home_url") or "").strip() or (
+        f"https://www.douyin.com/user/{sec_uid}" if sec_uid else ""
+    )
+
+    def _noop_update(**_changes):
+        return None
+
+    threading.Thread(
+        target=_finalize_login_sync,
+        args=("", profile_key, home_url, sync_payload, _noop_update, not have_stats),
+        daemon=True,
+    ).start()
+
+    return DouyinImportStateOut(
+        ok=True,
+        message="登录成功，正在同步账号资料与发布数据…",
+        account_id=payload.get("account_id"),
+        account_name=payload.get("account_name") or "",
+        created=bool(payload.get("created")),
+        syncing=True,
+    )
 
 
 @router.post("/login/start", response_model=dict)

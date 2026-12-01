@@ -673,6 +673,31 @@ def check_login_state(profile_key: str = "") -> dict:
     return result or {}
 
 
+def import_storage_state(profile_key: str, state: dict) -> dict:
+    """把浏览器扩展导出的 storageState 写入账号专属 profile 并校验登录态。
+
+    用户在自己的 Chrome/Edge 里完成扫码与人脸/手机号验证，扩展导出 cookies +
+    localStorage；这里复用同一套 Playwright 持久化目录，后续采集无感继承。
+    """
+    if not profile_key:
+        raise CollectError("缺少登录态目标目录", channel="browser")
+    result = _run_browser_collector(
+        "import-state",
+        {"state": state or {}},
+        timeout=90,
+        headless=True,
+        profile_key=profile_key,
+        dedicated=True,
+    )
+    if not result or not result.get("logged_in"):
+        raise CollectError(
+            "导入的登录态无效或已过期，请在抖音页面重新登录后再导出",
+            channel="browser",
+            manual_hint="确认扩展导出时抖音页面已登录，且 storageState 包含 sessionid / sessionid_ss",
+        )
+    return result
+
+
 def login_douyin(
     profile_key: str = "",
     qr_callback: Optional[Callable[[dict], None]] = None,
