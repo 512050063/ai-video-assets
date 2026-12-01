@@ -229,6 +229,8 @@ def summary(
         "schedule_done": idea_counts["待发布"] + idea_counts["已完成"],
         "production_total": len(productions),
         "production_making": prod_counts["制作中"],
+        # 待发布单独统计，不含「废弃」（废弃是独立状态，不计入待发布）
+        "production_pending_release": prod_counts["待发布"],
         "production_done": prod_counts["待发布"] + prod_counts["已完成"],
         "production_published": prod_counts["已完成"] + prod_counts["已发布"],
         "character_total": len(characters),
@@ -255,4 +257,98 @@ def summary(
             "published_total": mine_published,
             "plays_total": mine_plays,
         },
+    }
+
+
+@router.get("/publish-card")
+def publish_card(
+    scope: str = "all",
+    account_key: str = "",
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """首页统计卡专用轻量接口：按「全部账号 / 单账号」返回 KPI / 趋势 / 账号资料。
+
+    切换账号时前端只调本接口，不重新拉取整页 dashboard，避免排期等无关区域重渲染。
+    """
+    accounts = sorted(_collect(db, PublishAccount, user, scope), key=lambda a: a.id)
+    account_options = [
+        {"key": f"id:{a.id}", "name": a.name or "", "avatar": a.avatar or ""}
+        for a in accounts
+        if a.name
+    ]
+    is_all = not account_key or account_key == "__all__"
+    current_key = "" if is_all else account_key
+    stats = publish_summary(scope=scope, account_key=current_key, db=db, user=user)
+    group = next((g for g in stats.get("accounts") or [] if g.get("key") == current_key), None)
+    totals = stats.get("total") or {}
+    if is_all:
+        # 全部账号：作品数 / 粉丝数汇总，头像留空由前端展示汇总图标
+        registered = [g for g in stats.get("accounts") or [] if g.get("is_registered")]
+        summary_group = {
+            "name": f"{len(registered)} 个账号",
+            "avatar": "",
+            "count": sum(int(g.get("count") or 0) for g in registered),
+            "followers": sum(int(g.get("followers") or 0) for g in registered),
+        }
+        group = summary_group
+
+    # 账号表现 TOP：publish_summary 的账号分组始终是全量数据（不受 account_key 过滤影响）
+    ranking = []
+    for g in stats.get("accounts") or []:
+        if not g.get("name"):
+            continue
+        recorded = int(g.get("plays") or 0) + int(g.get("likes") or 0) + int(g.get("count") or 0)
+        if recorded <= 0 and not g.get("is_registered"):
+            continue
+        ranking.append(
+            {
+                "key": g.get("key") or "",
+                "name": g.get("name"),
+                "avatar": g.get("avatar") or "",
+                "plays": int(g.get("plays") or 0),
+                "likes": int(g.get("likes") or 0),
+                "count": int(g.get("count") or 0),
+                "followers": int(g.get("followers") or 0),
+                "is_registered": bool(g.get("is_registered")),
+            }
+        )
+    ranking.sort(key=lambda x: x["plays"], reverse=True)
+
+    trend_dates, trend_index = _trend_frame()
+    publish_trend = [
+        {"date": d.strftime("%m-%d"), "plays": 0, "likes": 0, "count": 0}
+        for d in trend_dates
+    ]
+    month_start = datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    published_this_month = 0
+    for item in stats.get("items") or []:
+        if item.get("data_status") not in (None, "正常"):
+            continue
+        published_at = item.get("published_at")
+        if published_at and published_at >= month_start:
+            published_this_month += 1
+        idx = _bucket(publish_trend, published_at, trend_index)
+        if idx is not None:
+            publish_trend[idx]["plays"] += int(item.get("plays") or 0)
+            publish_trend[idx]["likes"] += int(item.get("likes") or 0)
+            publish_trend[idx]["count"] += 1
+
+    return {
+        "account_key": current_key,
+        "is_all": is_all,
+        "name": group.get("name") if group else "",
+        "avatar": group.get("avatar") if group else "",
+        "works": int(group.get("count") or 0) if group else 0,
+        "followers": int(group.get("followers") or 0) if group else 0,
+        "plays_total": int(totals.get("plays") or 0),
+        "likes_total": int(totals.get("likes") or 0),
+        "comments_total": int(totals.get("comments") or 0),
+        "collects_total": int(totals.get("collects") or 0),
+        "shares_total": int(totals.get("shares") or 0),
+        "published_this_month": published_this_month,
+        "publish_trend": publish_trend,
+        "snapshot_count": sum(int(x["count"]) for x in publish_trend),
+        "accounts": account_options,
+        "account_ranking": ranking,
     }

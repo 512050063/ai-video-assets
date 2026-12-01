@@ -57,6 +57,7 @@
       <StatCard label="累计播放" :value="total.plays || 0" :icon="VideoPlay" tone="blue" :sub-label="`${selectedAccountLabel} · ${summary.count || 0} 条`" />
       <StatCard label="累计点赞" :value="total.likes || 0" :icon="Star" tone="coral" :sub-label="`${selectedAccountLabel} · 点赞`" />
       <StatCard label="累计评论" :value="total.comments || 0" :icon="ChatDotRound" tone="lilac" :sub-label="`${selectedAccountLabel} · 评论`" />
+      <StatCard label="累计收藏" :value="total.collects || 0" :icon="Star" tone="lilac" :sub-label="`${selectedAccountLabel} · 收藏`" />
       <StatCard label="累计转发" :value="total.shares || 0" :icon="Share" tone="mint" :sub-label="`${selectedAccountLabel} · 转发`" />
       <StatCard label="粉丝数量" :value="total.followers || 0" :icon="UserFilled" tone="amber" :sub-label="`${selectedAccountLabel} · 粉丝`" />
     </div>
