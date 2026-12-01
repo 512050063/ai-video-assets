@@ -15,12 +15,6 @@
             {{ heroStats.schedule_pending }} 条创意待制作 ·
             {{ heroStats.production_making }} 条视频制作中
           </p>
-          <div class="hero-actions">
-            <button class="hero-btn hero-btn--primary" @click="router.push('/ideas')">
-              查看排期 <el-icon><ArrowRight /></el-icon>
-            </button>
-            <button class="hero-btn" @click="router.push('/publish-stats')">发布数据</button>
-          </div>
         </div>
 
         <div class="hero-side">
@@ -741,27 +735,6 @@ onUnmounted(() => {
   font-size: clamp(10.5px, 0.7812vw, 12.5px);
   opacity: 0.86;
 }
-.hero-actions {
-  display: flex;
-  gap: 10px;
-  margin-top: 16px;
-}
-.hero-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 15px;
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
-  font-size: clamp(10.5px, 0.7812vw, 12.5px);
-  cursor: pointer;
-  transition: transform 0.18s ease, background 0.18s ease;
-}
-.hero-btn:hover { transform: translateY(-2px); background: rgba(255, 255, 255, 0.22); }
-.hero-btn--primary { background: #fff; color: #4b5fc0; border-color: #fff; font-weight: 600; }
 .hero-side { display: flex; align-items: center; gap: 22px; }
 .hero-ring {
   width: 92px; height: 92px; flex-shrink: 0;
@@ -832,19 +805,16 @@ onUnmounted(() => {
 .panel-head-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 .filter-select { width: 132px; }
 .filter-select--creator { width: 124px; }
+/* 与原「全部成员」筛选一致：无背景、无边框，仅保留头像与文字 */
 .filter-select :deep(.el-select__wrapper) {
-  min-height: 30px; padding: 0 8px; border-radius: 999px;
-  background: rgba(255, 255, 255, 0.88);
-  box-shadow: 0 2px 8px rgba(31, 45, 80, 0.08), 0 0 0 1px rgba(91, 143, 249, 0.18) inset;
-  transition: background 0.18s ease, box-shadow 0.18s ease;
+  min-height: 28px; padding: 0 2px; border-radius: 0;
+  background: transparent; box-shadow: none;
+  transition: background 0.18s ease;
 }
-.filter-select:hover :deep(.el-select__wrapper) {
-  background: #fff;
-  box-shadow: 0 4px 14px rgba(31, 45, 80, 0.14), 0 0 0 1px rgba(91, 143, 249, 0.4) inset;
-}
-.filter-select--creator :deep(.el-select__wrapper) { box-shadow: 0 2px 8px rgba(31, 45, 80, 0.08), 0 0 0 1px rgba(77, 127, 230, 0.2) inset; }
-.filter-select :deep(.el-select__selected-item) { font-size: clamp(9.5px, 0.7188vw, 11.5px); font-weight: 600; color: #33436b; }
-.filter-select :deep(.el-select__caret) { color: #5b8ff9; }
+.filter-select:hover :deep(.el-select__wrapper),
+.filter-select:focus-within :deep(.el-select__wrapper) { background: transparent; box-shadow: none; }
+.filter-select :deep(.el-select__selected-item) { font-size: clamp(9.5px, 0.7188vw, 11.5px); font-weight: 600; color: var(--adm-text-secondary); }
+.filter-select :deep(.el-select__caret) { color: var(--adm-text-placeholder); }
 .filter-avatar {
   flex-shrink: 0; width: 18px; height: 18px; border-radius: 6px; object-fit: cover;
   display: inline-grid; place-items: center; margin-right: 4px;
