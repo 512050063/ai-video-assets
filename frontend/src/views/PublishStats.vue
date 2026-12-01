@@ -1598,6 +1598,7 @@ onMounted(async () => {
 }
 .auto-account-static strong {
   font-size: clamp(12px, 0.875vw, 13px); font-weight: 600;
+  color: var(--adm-text-regular);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .auto-account-avatar {
