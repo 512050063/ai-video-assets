@@ -180,20 +180,38 @@ function hexToRgb(color) {
 }
 
 /**
- * 人物标签内联样式：soft 用于灵感页的蓝/绿胶囊，outline 用于创作页的描边标签。
+ * 人物标签内联样式：
+ * - solid：实色填充 + 对比色文字（创意提供）
+ * - outline：白底 + 用户色描边/文字（创作计划、视频创作）
+ * - soft：浅色填充，兼容旧调用
  * 颜色为空时返回空对象，保留各页面原有默认样式。
  */
 export function personTagStyle(color, mode = 'soft') {
   const rgb = hexToRgb(color)
   if (!rgb) return {}
   const base = `${rgb.r}, ${rgb.g}, ${rgb.b}`
-  const bg = `rgba(${base}, ${mode === 'outline' ? 0.08 : 0.14})`
-  const border = `rgba(${base}, ${mode === 'outline' ? 0.42 : 0.3})`
+  let textColor = color
+  let bg
+  let border
+  if (mode === 'solid') {
+    // 浅色背景改用深色文字，保证自定义配色下的可读性
+    const luminance = 0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b
+    textColor = luminance > 180 ? '#1f2329' : '#ffffff'
+    bg = color
+    border = color
+  } else if (mode === 'outline') {
+    bg = '#ffffff'
+    border = color
+  } else {
+    bg = `rgba(${base}, 0.14)`
+    border = `rgba(${base}, 0.3)`
+  }
   return {
-    color,
+    color: textColor,
     backgroundColor: bg,
+    border: `1px solid ${border}`,
     borderColor: border,
-    '--el-tag-text-color': color,
+    '--el-tag-text-color': textColor,
     '--el-tag-bg-color': bg,
     '--el-tag-border-color': border
   }
