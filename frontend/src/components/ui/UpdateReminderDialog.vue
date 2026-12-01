@@ -10,8 +10,8 @@
     <template #header>
       <DialogHeader
         :icon="Bell"
-        title="更新提醒"
-        sub="离线账号提示重新扫码；在线账号按更新节奏提醒排期"
+        title="我的更新提醒"
+        sub="仅显示你是责任人的账号：今天 / 明天更新任务与逾期漏更"
         tone="coral"
       />
     </template>
@@ -33,10 +33,13 @@
             <span class="reminder-platform">{{ item.platform || '未标注' }}</span>
           </div>
           <div class="reminder-meta">
-            <span v-if="item.is_offline" class="reminder-chip is-offline">离线</span>
-            <span v-else class="reminder-chip">{{ item.update_rhythm || '日更' }}</span>
-            <span v-if="item.responsible_name" class="reminder-owner">责任人：{{ item.responsible_name }}</span>
-            <span v-else class="reminder-owner">未指定责任人</span>
+            <span class="reminder-chip">{{ item.update_rhythm || '日更' }}</span>
+            <span class="reminder-due" :style="taskStyle(item)">
+              {{ item.task_label || (item.is_due ? '今天' : '明天') }} · {{ shortDate(item.due_date) }}
+            </span>
+            <span class="reminder-owner" :style="personTagStyle(item.responsible_color, 'soft')">
+              {{ item.responsible_name || '未指定' }}
+            </span>
           </div>
           <div class="reminder-reason">{{ item.reason }}</div>
         </div>
@@ -68,7 +71,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Bell, CircleCheckFilled } from '@element-plus/icons-vue'
 import DialogHeader from './DialogHeader.vue'
-import { api } from '../../api'
+import { api, personTagStyle } from '../../api'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -86,11 +89,27 @@ const loading = ref(false)
 const items = ref([])
 const schedulingId = ref(null)
 
+// 标签颜色统一引用全局主题变量
+function taskStyle(item) {
+  const tone = item.kind === 'overdue' || item.is_offline
+    ? 'coral'
+    : item.kind === 'today'
+      ? 'amber'
+      : 'blue'
+  return {
+    color: `var(--adm-${tone})`,
+    backgroundColor: `var(--adm-${tone}-bg)`
+  }
+}
+function shortDate(value) {
+  return value ? String(value).slice(5) : '—'
+}
+
 async function load() {
   loading.value = true
   try {
     const { data } = await api.get('/publish-accounts/reminders', {
-      params: { only_due: props.onlyDue ? 1 : 0 }
+      params: { responsible_only: 1 }
     })
     items.value = Array.isArray(data) ? data : []
     emit('count', items.value.length)
@@ -208,13 +227,18 @@ watch(
   padding: 0 7px;
   border-radius: 999px;
   font-weight: 600;
-  color: var(--adm-blue, #2f6fb5);
-  background: var(--adm-blue-bg, #dcecff);
+  color: var(--adm-blue);
+  background: var(--adm-blue-bg);
 }
-.reminder-chip.is-offline {
-  color: var(--el-color-danger);
-  background: var(--adm-state-danger-bg, rgba(224, 92, 75, 0.1));
+.reminder-due, .reminder-owner {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-weight: 600;
 }
+.reminder-owner { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reminder-reason {
   margin-top: 3px;
   font-size: clamp(9.5px, 0.7188vw, 11.5px);

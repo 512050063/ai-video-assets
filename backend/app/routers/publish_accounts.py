@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from ..auth import ensure_owner, get_current_user, require_create, require_permission, scope_filter
 from ..database import get_db
-from ..models import Idea, Production, PublishAccount, PublishAccountSnapshot, User
+from ..models import DouyinImport, Idea, Production, PublishAccount, PublishAccountSnapshot, User
 from ..schemas import PublishAccountIn, PublishAccountOut, UpdateReminderOut
 from ..tag_service import collect_tags
 
@@ -29,10 +29,16 @@ def _responsible_name(account: PublishAccount) -> str:
     return account.responsible.nickname or account.responsible.username
 
 
+def _responsible_color(account: PublishAccount) -> str:
+    """责任人头像/标签色，取自用户全局配置 tag_color。"""
+    return (account.responsible.tag_color if account.responsible else "") or ""
+
+
 def _to_out(account: PublishAccount, user: User, latest=None, previous=None) -> PublishAccountOut:
     out = PublishAccountOut.model_validate(account)
     out.tags = list(account.tags or [])
     out.responsible_name = _responsible_name(account)
+    out.responsible_color = _responsible_color(account)
     # 增量基准：优先用最新快照自带的 prev_*（首次更新也能算）；旧数据回退到倒数第二条快照
     if latest is not None:
         if getattr(latest, "prev_video_count", None) is not None:
@@ -153,7 +159,12 @@ def list_creators(
         .all()
     )
     return [
-        {"id": u.id, "display_name": u.nickname or u.username, "role": u.role}
+        {
+            "id": u.id,
+            "display_name": u.nickname or u.username,
+            "role": u.role,
+            "tag_color": u.tag_color or "",
+        }
         for u in rows
     ]
 
@@ -162,24 +173,31 @@ def list_creators(
 def account_reminders(
     scope: str = "all",
     only_due: bool = False,
+    responsible_only: bool = False,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """更新提醒：按账号更新节奏与最近发布时间，计算是否到期需要更新。
+    """更新提醒：今天 / 明天的更新任务 + 逾期漏更。
 
-    仅统计「正常」状态账号；搁置 / 废弃不参与提醒。
-    最近一次发布时间取已发布视频的 published_at。
+    口径与发布数据页一致：最新发布时间取「已发布制作」与「抖音采集作品」中较晚的一条，
+    按账号更新节奏推算下一个更新节点。待更新日期 <= 今天算到期（早于今天为漏更），
+    等于明天算预告；更远的任务不返回。仅统计「正常」账号，搁置 / 废弃不参与。
+    ``responsible_only=1`` 时只返回当前登录用户为责任人的账号，用于页头消息面板。
     """
     q = db.query(PublishAccount).options(joinedload(PublishAccount.responsible))
-    q = scope_filter(q, PublishAccount, user, scope)
     q = q.filter(PublishAccount.status == "正常")
+    if responsible_only:
+        # 「我的提醒」按责任人归属，不按创建人归属；否则非管理员会漏掉自己负责的账号
+        q = q.filter(PublishAccount.responsible_id == user.id)
+    else:
+        q = scope_filter(q, PublishAccount, user, scope)
     accounts = q.all()
 
-    # 批量取每个账号最近一次发布时间（已发布视频）
+    # 批量取每个账号最近一次发布时间：制作记录 + 抖音采集作品（与发布数据页同源）
     account_ids = [a.id for a in accounts]
     latest_published = {}
     if account_ids:
-        rows = (
+        prod_rows = (
             db.query(Production.publish_account_id, Production.published_at)
             .filter(
                 Production.publish_account_id.in_(account_ids),
@@ -188,13 +206,44 @@ def account_reminders(
             )
             .all()
         )
-        for aid, published_at in rows:
+        for aid, published_at in prod_rows:
+            if aid not in latest_published or published_at > latest_published[aid]:
+                latest_published[aid] = published_at
+
+        import_rows = (
+            db.query(DouyinImport.account_id, DouyinImport.create_time)
+            .filter(
+                DouyinImport.account_id.in_(account_ids),
+                DouyinImport.create_time.isnot(None),
+                DouyinImport.data_status != "删除",
+            )
+            .all()
+        )
+        for aid, create_time in import_rows:
+            try:
+                ts = int(create_time)
+                if ts > 10_000_000_000:  # 兼容毫秒级时间戳
+                    ts = ts // 1000
+                published_at = datetime.fromtimestamp(ts)
+            except (ValueError, OSError, TypeError):
+                continue
             if aid not in latest_published or published_at > latest_published[aid]:
                 latest_published[aid] = published_at
 
     today = datetime.now().date()
+    tomorrow = today + timedelta(days=1)
     result = []
     for account in accounts:
+        base_fields = dict(
+            account_id=account.id,
+            account_name=account.name,
+            platform=account.platform or "",
+            avatar=account.avatar or "",
+            status=account.status or "正常",
+            responsible_id=account.responsible_id,
+            responsible_name=_responsible_name(account),
+            responsible_color=_responsible_color(account),
+        )
         # 抖音账号离线：自动更新会跳过，页头消息优先提示重新扫码，不再重复提示排期
         is_douyin = (
             "抖音" in (account.platform or "")
@@ -205,15 +254,11 @@ def account_reminders(
         if is_douyin and account.douyin_login_status != "已登录":
             result.append(
                 UpdateReminderOut(
-                    account_id=account.id,
-                    account_name=account.name,
-                    platform=account.platform or "",
-                    avatar=account.avatar or "",
-                    status=account.status or "正常",
+                    **base_fields,
                     update_rhythm=account.update_rhythm or "日更",
-                    responsible_id=account.responsible_id,
-                    responsible_name=_responsible_name(account),
                     last_published_at=None,
+                    due_date=today.isoformat(),
+                    task_label="离线",
                     days_since=-1,
                     due_in_days=0,
                     is_due=True,
@@ -229,41 +274,47 @@ def account_reminders(
         interval = RHYTHM_DAYS.get(rhythm, 1)
         last = latest_published.get(account.id)
         if last:
-            days_since = (today - last.date()).days
-            due_in = interval - days_since
+            last_date = last.date()
+            due_date = last_date + timedelta(days=interval)
+            days_since = max((today - last_date).days, 0)
         else:
+            due_date = today  # 从未发布：立即视为漏更，先排第一条
             days_since = -1
-            due_in = 0  # 从未发布视为已到期
-        is_due = days_since < 0 or days_since >= interval
-        if only_due and not is_due:
-            continue
+        due_in = (due_date - today).days
+        if due_date < today:
+            task_label, kind = "漏更", "overdue"
+        elif due_date == today:
+            task_label, kind = "今天", "today"
+        elif due_date == tomorrow:
+            task_label, kind = "明天", "tomorrow"
+        else:
+            continue  # 更远的任务不提醒
         if days_since < 0:
             reason = "从未发布，去排期第一条视频"
-        elif is_due:
-            reason = f"已 {days_since} 天未更新（{rhythm}），去排期"
+        elif kind == "overdue":
+            reason = f"已 {days_since} 天未更新（{rhythm}），漏更，去排期"
+        elif kind == "today":
+            reason = f"{rhythm}更新节点已到，去排期"
         else:
-            reason = f"距下次更新还有 {due_in} 天"
+            reason = f"明天到期（{rhythm}），去排期"
         result.append(
             UpdateReminderOut(
-                account_id=account.id,
-                account_name=account.name,
-                platform=account.platform or "",
-                avatar=account.avatar or "",
-                status=account.status or "正常",
+                **base_fields,
                 update_rhythm=rhythm,
-                responsible_id=account.responsible_id,
-                responsible_name=_responsible_name(account),
                 last_published_at=last,
+                due_date=due_date.isoformat(),
+                task_label=task_label,
                 days_since=days_since,
                 due_in_days=due_in,
-                is_due=is_due,
+                is_due=due_date <= today,
                 reason=reason,
-                kind="schedule",
+                kind=kind,
                 is_offline=False,
                 action_label="去排期",
             )
         )
-    result.sort(key=lambda r: (not r.is_offline, not r.is_due, -r.days_since, r.account_id))
+    # 待更新日期近的排前面；同日离线账号优先处理
+    result.sort(key=lambda r: (r.due_date, not r.is_offline, r.account_id))
     return result
 
 
@@ -359,8 +410,7 @@ def update_account(
     account = db.query(PublishAccount).get(account_id)
     if not account:
         raise HTTPException(status_code=404, detail="发布账号不存在")
-    ensure_owner(account, user, "编辑")
-    require_permission(user, "publish-accounts.edit", db)
+    # 责任人与更新周期由所有成员维护，不再限制创建者归属或模块编辑权限
     _apply_in(db, account, data)
     collect_tags(db, account.tags)
     db.commit()

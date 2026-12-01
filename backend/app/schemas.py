@@ -319,6 +319,7 @@ class PublishAccountOut(BaseModel):
     update_rhythm: str = "日更"
     responsible_id: Optional[int] = None
     responsible_name: Optional[str] = None
+    responsible_color: Optional[str] = None
     last_synced_at: Optional[datetime] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
@@ -377,7 +378,10 @@ class UpdateReminderOut(BaseModel):
     update_rhythm: str = "日更"
     responsible_id: Optional[int] = None
     responsible_name: Optional[str] = None
+    responsible_color: Optional[str] = None
     last_published_at: Optional[datetime] = None
+    due_date: str = ""  # 待更新日期 YYYY-MM-DD（今天 / 明天 / 漏更日期）
+    task_label: str = ""  # 漏更 / 今天 / 明天 / 离线
     days_since: int = -1  # 距最近一次发布的天数，-1 表示从未发布
     due_in_days: int = 0  # 距离到期天数，<=0 表示已到期
     is_due: bool = False  # 是否到期需要更新

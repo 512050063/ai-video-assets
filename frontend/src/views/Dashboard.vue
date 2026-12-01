@@ -250,19 +250,38 @@
       </template>
     </el-dialog>
 
-    <!-- 账号更新提醒：属于发布数据的一条可执行动作 -->
+    <!-- 账号更新提醒：今天 / 明天任务 + 漏更，按待更新日期升序 -->
     <section v-if="dueReminders.length" class="reminder-strip" v-loading="reminderLoading">
       <div class="reminder-head">
-        <span class="reminder-title"><el-icon :size="14"><Lightning /></el-icon> {{ dueReminders.length }} 个账号待处理</span>
+        <span class="reminder-title">
+          <el-icon :size="14"><Lightning /></el-icon> {{ dueReminders.length }} 个账号待更新
+          <span class="reminder-summary">漏更 {{ reminderCounts.overdue }} · 今天 {{ reminderCounts.today }} · 明天 {{ reminderCounts.tomorrow }}</span>
+        </span>
         <button class="panel-link" @click="router.push('/publish-accounts')">管理账号 <el-icon><ArrowRight /></el-icon></button>
       </div>
       <div class="reminder-track">
-        <div v-for="item in dueReminders.slice(0, 8)" :key="item.account_id" class="reminder-card" :class="{ 'is-offline': item.is_offline }">
+        <div
+          v-for="item in dueReminders"
+          :key="item.account_id"
+          class="reminder-card"
+          :class="{ 'is-offline': item.is_offline, 'is-overdue': item.kind === 'overdue' }"
+          :title="item.reason"
+        >
           <img v-if="item.avatar" :src="item.avatar" :alt="item.account_name" />
           <span v-else class="reminder-avatar-empty"><el-icon><User /></el-icon></span>
           <div class="reminder-copy">
-            <b :title="item.account_name">{{ item.account_name }}</b>
-            <small>{{ item.is_offline ? item.reason : `${item.update_rhythm || '日更'} · ${item.reason}` }}</small>
+            <div class="reminder-line">
+              <b :title="item.account_name">{{ item.account_name }}</b>
+              <span class="reminder-rhythm">{{ item.update_rhythm || '日更' }}</span>
+            </div>
+            <div class="reminder-line">
+              <span class="reminder-due" :style="reminderTaskStyle(item)">
+                {{ item.task_label || (item.is_due ? '今天' : '明天') }} · {{ shortDueDate(item.due_date) }}
+              </span>
+              <span class="reminder-owner" :style="personTagStyle(item.responsible_color, 'soft')">
+                {{ item.responsible_name || '未指定' }}
+              </span>
+            </div>
           </div>
           <el-button
             type="primary"
@@ -270,7 +289,7 @@
             class="reminder-btn"
             :loading="schedulingId === item.account_id"
             @click="handleReminder(item)"
-          >{{ item.action_label || '排期' }}</el-button>
+          >{{ item.action_label || '去排期' }}</el-button>
         </div>
       </div>
     </section>
@@ -330,6 +349,27 @@ let clockTimer = null
 const reminderLoading = ref(false)
 const dueReminders = ref([])
 const schedulingId = ref(null)
+const reminderCounts = computed(() => ({
+  overdue: dueReminders.value.filter((r) => r.kind === 'overdue').length,
+  today: dueReminders.value.filter((r) => r.kind === 'today' || r.is_offline).length,
+  tomorrow: dueReminders.value.filter((r) => r.kind === 'tomorrow').length
+}))
+
+// 提醒标签颜色统一引用全局主题变量
+function reminderTaskStyle(item) {
+  const tone = item.kind === 'overdue' || item.is_offline
+    ? 'coral'
+    : item.kind === 'today'
+      ? 'amber'
+      : 'blue'
+  return {
+    color: `var(--adm-${tone})`,
+    backgroundColor: `var(--adm-${tone}-bg)`
+  }
+}
+function shortDueDate(value) {
+  return value ? String(value).slice(5) : '—'
+}
 
 const WEEK_FULL = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
 const CURRENT_LOCATION = { id: '__current__', name: '当前位置', full: '使用当前位置', current: true }
@@ -614,7 +654,7 @@ async function load() {
 async function loadReminders() {
   reminderLoading.value = true
   try {
-    const { data } = await api.get('/publish-accounts/reminders', { params: { only_due: 1, scope: scope.value } })
+    const { data } = await api.get('/publish-accounts/reminders', { params: { scope: scope.value } })
     dueReminders.value = Array.isArray(data) ? data : []
   } catch {
     dueReminders.value = []
@@ -938,26 +978,41 @@ onUnmounted(() => {
 .reminder-strip {
   padding: 14px 18px 16px;
   border-radius: 16px;
-  border: 1px solid rgba(230, 162, 60, 0.28);
+  border: 1px solid var(--adm-amber-bg);
   background: var(--adm-state-warning-bg);
 }
-.reminder-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.reminder-title { display: inline-flex; align-items: center; gap: 6px; font-size: clamp(10.5px, 0.7812vw, 12.5px); font-weight: 650; color: #b57a20; }
+.reminder-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.reminder-title {
+  display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  font-size: clamp(10.5px, 0.7812vw, 12.5px); font-weight: 650; color: var(--adm-state-warning-fg);
+}
+.reminder-summary { font-weight: 400; font-size: clamp(9px, 0.6875vw, 11px); color: var(--adm-text-secondary); }
 .reminder-track { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
 .reminder-card {
-  flex: 0 0 240px; display: flex; align-items: center; gap: 9px;
+  flex: 0 0 268px; display: flex; align-items: center; gap: 9px;
   padding: 9px 11px; border-radius: 12px;
   background: var(--adm-card-bg, #fff); border: 1px solid var(--adm-border);
 }
-.reminder-card.is-offline { border-color: var(--color-border-danger, rgba(226, 75, 74, 0.45)); }
-.reminder-card.is-offline .reminder-btn { --el-button-bg-color: #d85a30; --el-button-border-color: #d85a30; }
+.reminder-card.is-offline, .reminder-card.is-overdue { border-color: var(--adm-coral-bg); }
+.reminder-card.is-offline .reminder-btn { --el-button-bg-color: var(--adm-coral); --el-button-border-color: var(--adm-coral); }
 .reminder-card img, .reminder-avatar-empty {
   flex-shrink: 0; width: 32px; height: 32px; border-radius: 9px; object-fit: cover;
   display: grid; place-items: center; color: var(--adm-text-placeholder); background: var(--adm-panel);
 }
-.reminder-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.reminder-copy b { font-size: clamp(10px, 0.75vw, 12px); color: var(--adm-text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.reminder-copy small { font-size: clamp(8.5px, 0.6562vw, 10.5px); color: var(--adm-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reminder-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.reminder-line { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.reminder-line b { font-size: clamp(10px, 0.75vw, 12px); color: var(--adm-text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reminder-rhythm {
+  flex-shrink: 0; font-size: clamp(8.5px, 0.6562vw, 10.5px); font-weight: 600;
+  color: var(--adm-text-secondary); background: var(--adm-panel); padding: 1px 5px; border-radius: 999px;
+}
+.reminder-due, .reminder-owner {
+  flex-shrink: 0; display: inline-flex; align-items: center; max-width: 110px;
+  height: 17px; padding: 0 6px; border-radius: 999px;
+  font-size: clamp(8.5px, 0.6562vw, 10.5px); font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.reminder-owner { max-width: 82px; }
 .reminder-btn { flex-shrink: 0; height: 26px; padding: 0 10px; font-size: clamp(9.5px, 0.7188vw, 11.5px); }
 
 @media (max-width: 1200px) {

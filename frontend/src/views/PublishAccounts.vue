@@ -171,7 +171,12 @@
               <div class="rhythm-owner-cell">
                 <el-dropdown trigger="click" @command="(v) => patchAccount(row, { update_rhythm: v })">
                   <span class="management-tag-wrap">
-                    <el-tag size="small" effect="light" class="management-tag">{{ row.update_rhythm || '日更' }}</el-tag>
+                    <el-tag
+                      size="small"
+                      effect="light"
+                      class="management-tag rhythm-tag"
+                      :style="rhythmTagStyle(row.update_rhythm)"
+                    >{{ row.update_rhythm || '日更' }}</el-tag>
                   </span>
                   <template #dropdown>
                     <el-dropdown-menu>
@@ -186,7 +191,12 @@
                 </el-dropdown>
                 <el-dropdown trigger="click" @command="(v) => patchAccount(row, { responsible_id: v || null })">
                   <span class="management-tag-wrap">
-                    <el-tag size="small" effect="plain" class="management-tag">
+                    <el-tag
+                      size="small"
+                      effect="plain"
+                      class="management-tag"
+                      :style="personTagStyle(row.responsible_color, 'soft')"
+                    >
                       {{ row.responsible_name || '未指定' }}
                     </el-tag>
                   </span>
@@ -197,6 +207,7 @@
                         :key="c.id"
                         :command="c.id"
                         :disabled="c.id === row.responsible_id"
+                        :style="personTagStyle(c.tag_color, 'soft')"
                       >{{ c.display_name }}</el-dropdown-item>
                       <el-dropdown-item v-if="row.responsible_id" command="" divided>清除责任人</el-dropdown-item>
                     </el-dropdown-menu>
@@ -531,7 +542,7 @@ import StatCard from '../components/ui/StatCard.vue'
 import { usePermissionStore } from '../stores/permission'
 import { useSettingsStore } from '../stores/settings'
 import {
-  api, UPDATE_RHYTHM_OPTIONS, formatDateTime
+  api, UPDATE_RHYTHM_OPTIONS, formatDateTime, personTagStyle
 } from '../api'
 
 const perm = usePermissionStore()
@@ -624,6 +635,17 @@ function onlineStatusType(row) {
 function onlineLabel(row) {
   if (isSyncing(row)) return '同步中'
   return isOnline(row) ? '在线' : '离线'
+}
+
+// 更新节奏标签引用全局主题色，不写死颜色
+const RHYTHM_TONE = { '日更': 'blue', '隔日更': 'amber', '周更': 'mint' }
+function rhythmTagStyle(rhythm) {
+  const tone = RHYTHM_TONE[rhythm || '日更'] || 'blue'
+  return {
+    color: `var(--adm-${tone})`,
+    backgroundColor: `var(--adm-${tone}-bg)`,
+    borderColor: `var(--adm-${tone}-bg)`
+  }
 }
 
 const total = computed(() => filteredList.value.length)
@@ -1086,10 +1108,6 @@ async function copyAccountId(row) {
 function startNoteEdit(row) {
   if (editingNoteId.value === row.id) return
   if (editingNoteId.value) saveNoteEdit()
-  if (!perm.can('publish-accounts.edit')) {
-    ElMessage.warning('没有编辑权限')
-    return
-  }
   editingNoteId.value = row.id
   editingNote.value = row.note || ''
   nextTick(() => {
@@ -1117,11 +1135,6 @@ function onDocClick(event) {
 
 // 表格内行编辑：更新节奏 / 责任人，改后即保存
 async function patchAccount(row, patch) {
-  if (!perm.can('publish-accounts.edit')) {
-    ElMessage.warning('没有编辑权限')
-    await load()
-    return
-  }
   const before = { update_rhythm: row.update_rhythm, responsible_id: row.responsible_id }
   Object.assign(row, patch)
   try {

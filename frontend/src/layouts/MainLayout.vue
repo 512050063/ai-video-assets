@@ -58,7 +58,7 @@
               class="adm-header-icon-btn adm-reminder-btn"
               type="button"
               aria-label="更新提醒"
-              title="更新提醒"
+              title="我的更新提醒"
               @click="reminderVisible = true"
             >
               <el-icon :size="17"><Bell /></el-icon>
@@ -437,7 +437,7 @@ async function savePassword() {
 
 async function loadReminderCount() {
   try {
-    const { data } = await api.get('/publish-accounts/reminders', { params: { only_due: 1 } })
+    const { data } = await api.get('/publish-accounts/reminders', { params: { responsible_only: 1 } })
     reminderCount.value = Array.isArray(data) ? data.length : 0
   } catch (e) {
     reminderCount.value = 0
