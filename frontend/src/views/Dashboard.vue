@@ -122,9 +122,26 @@
                 <p>发布表现与账号贡献一目了然</p>
               </div>
             </div>
-            <button class="panel-link" @click="router.push('/publish-stats')">
-              数据中心 <el-icon><ArrowRight /></el-icon>
-            </button>
+            <div class="panel-head-actions">
+              <el-select
+                v-model="selectedAccount"
+                class="account-select"
+                size="small"
+                placeholder="全部账号"
+                @change="onAccountChange"
+              >
+                <el-option value="__all__" label="全部账号" />
+                <el-option
+                  v-for="a in accountOptions"
+                  :key="a.key"
+                  :value="a.key"
+                  :label="a.name"
+                />
+              </el-select>
+              <button class="panel-link" @click="router.push('/publish-stats')">
+                数据中心 <el-icon><ArrowRight /></el-icon>
+              </button>
+            </div>
           </header>
 
           <div class="kpi-grid kpi-grid--3">
@@ -136,16 +153,26 @@
 
           <div class="section-caption">
             <span>近 14 天 · 播放趋势</span>
-            <small>按作品发布时间统计 · 含采集数据</small>
+            <small>{{ accountFilterLabel }} · 按作品发布时间统计</small>
           </div>
           <TrendChart :labels="chartLabels" :series="publishSeries" />
 
           <div class="section-caption section-caption--tight">
             <span>账号表现 TOP</span>
-            <small>{{ (data.account_ranking || []).length }} 个账号 · 按累计播放排序</small>
+            <div class="caption-actions">
+              <small>{{ rankTotal }} 个账号 · 按累计播放排序</small>
+              <button v-if="rankTotal > rankLimit" class="panel-link" @click="rankDialogVisible = true">查看全部</button>
+            </div>
           </div>
           <div class="rank-list">
-            <div v-for="(row, i) in data.account_ranking || []" :key="row.name" class="rank-row">
+            <div
+              v-for="(row, i) in visibleRanking"
+              :key="row.key || row.name"
+              class="rank-row"
+              :class="{ 'is-active': row.key === selectedAccount }"
+              :title="`点击筛选 ${row.name} 的数据`"
+              @click="selectAccount(row.key)"
+            >
               <span class="rank-no" :class="{ 'is-top': i === 0 }">{{ i + 1 }}</span>
               <span class="rank-avatar">
                 <img v-if="row.avatar" :src="row.avatar" :alt="row.name" />
@@ -160,7 +187,10 @@
                 <div class="rank-bar"><i :style="{ width: `${rankWidth(row.plays)}%` }"></i></div>
               </div>
             </div>
-            <div v-if="!(data.account_ranking || []).length" class="list-empty">暂无已添加账号，去「我的账号」添加</div>
+            <div v-if="!rankTotal" class="list-empty">暂无已添加账号，去「我的账号」添加</div>
+            <div v-if="rankTotal > rankLimit" class="rank-more" @click="rankDialogVisible = true">
+              还有 {{ rankTotal - rankLimit }} 个账号，查看全部 <el-icon><ArrowRight /></el-icon>
+            </div>
           </div>
 
           <div class="engagement">
@@ -170,6 +200,38 @@
           </div>
         </section>
     </div>
+
+    <!-- 全部账号排行：卡片内固定展示前 N 条，更多账号在此查看并可直接切换筛选 -->
+    <el-dialog v-model="rankDialogVisible" title="全部账号表现" width="min(680px, 92vw)" append-to-body>
+      <p class="rank-dialog-hint">点击任意账号可将首页统计切换为该账号数据</p>
+      <div class="rank-dialog-list">
+        <div
+          v-for="(row, i) in data.account_ranking || []"
+          :key="row.key || row.name"
+          class="rank-dialog-row"
+          :class="{ 'is-active': row.key === selectedAccount }"
+          @click="selectAccount(row.key)"
+        >
+          <span class="rank-no" :class="{ 'is-top': i === 0 }">{{ i + 1 }}</span>
+          <span class="rank-avatar">
+            <img v-if="row.avatar" :src="row.avatar" :alt="row.name" />
+            <el-icon v-else><User /></el-icon>
+          </span>
+          <div class="rank-dialog-main">
+            <b :title="row.name">{{ row.name }}</b>
+            <small>{{ row.count || 0 }} 条作品 · {{ formatNumber(row.followers || 0) }} 粉丝</small>
+          </div>
+          <div class="rank-dialog-metrics">
+            <span>{{ formatNumber(row.plays) }} 播放</span>
+            <span>{{ formatNumber(row.likes) }} 点赞</span>
+          </div>
+        </div>
+        <div v-if="!rankTotal" class="list-empty">暂无已添加账号</div>
+      </div>
+      <template #footer>
+        <el-button @click="rankDialogVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
 
     <!-- 账号更新提醒：属于发布数据的一条可执行动作 -->
     <section v-if="dueReminders.length" class="reminder-strip" v-loading="reminderLoading">
@@ -237,6 +299,11 @@ const router = useRouter()
 const loading = ref(false)
 const data = ref({})
 const scope = ref('all')
+// 账号筛选：__all__ 对应后端空 account_key；id:N / name:xxx 与数据中心下拉完全一致
+const ALL_ACCOUNTS = '__all__'
+const selectedAccount = ref(ALL_ACCOUNTS)
+const rankLimit = 5
+const rankDialogVisible = ref(false)
 const now = ref(new Date())
 let clockTimer = null
 
@@ -316,6 +383,29 @@ const publishSeries = computed(() => [
 ])
 const maxRankPlays = computed(() => Math.max(1, ...(data.value.account_ranking || []).map((x) => x.plays || 0)))
 const snapshotCount = computed(() => (data.value.publish_trend || []).reduce((sum, x) => sum + (x.count || 0), 0))
+const accountOptions = computed(() => data.value.account_options || [])
+const accountFilterLabel = computed(() => {
+  if (selectedAccount.value === ALL_ACCOUNTS) return '全部账号'
+  return accountOptions.value.find((a) => a.key === selectedAccount.value)?.name || '全部账号'
+})
+const rankTotal = computed(() => (data.value.account_ranking || []).length)
+const visibleRanking = computed(() => (data.value.account_ranking || []).slice(0, rankLimit))
+
+function accountParam() {
+  return selectedAccount.value === ALL_ACCOUNTS ? '' : selectedAccount.value
+}
+function onAccountChange() {
+  rankDialogVisible.value = false
+  load()
+}
+function selectAccount(key) {
+  const next = key || ALL_ACCOUNTS
+  if (next !== selectedAccount.value) {
+    selectedAccount.value = next
+    load()
+  }
+  rankDialogVisible.value = false
+}
 
 function formatNumber(v) {
   const n = Number(v) || 0
@@ -450,7 +540,9 @@ async function loadWeather(placeRef = null) {
 async function load() {
   loading.value = true
   try {
-    const { data: d } = await api.get('/dashboard', { params: { scope: scope.value } })
+    const { data: d } = await api.get('/dashboard', {
+      params: { scope: scope.value, account_key: accountParam() }
+    })
     data.value = d
   } catch (e) {
     ElMessage.error(e.response?.data?.detail || '加载失败，请重试')
@@ -666,6 +758,14 @@ onUnmounted(() => {
   font-size: clamp(10px, 0.75vw, 12px); cursor: pointer; white-space: nowrap;
 }
 .panel-link:hover { text-decoration: underline; }
+.panel-head-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.account-select { width: 118px; }
+.account-select :deep(.el-select__wrapper) {
+  min-height: 28px; border-radius: 8px;
+  background: var(--adm-card-bg, #fff);
+  box-shadow: 0 0 0 1px var(--adm-border) inset;
+}
+.account-select :deep(.el-select__selected-item) { font-size: clamp(9.5px, 0.7188vw, 11.5px); }
 
 .kpi-grid { display: grid; gap: 10px; margin: 16px 0 18px; }
 .kpi-grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -707,8 +807,10 @@ onUnmounted(() => {
 .section-caption--tight { margin-top: 20px; padding-top: 16px; border-top: 1px dashed var(--adm-border); }
 .section-caption span { font-size: clamp(11px, 0.8125vw, 13px); font-weight: 650; color: var(--adm-text-primary); }
 .section-caption small { font-size: clamp(9px, 0.6875vw, 11px); color: var(--adm-text-placeholder); }
+.caption-actions { display: inline-flex; align-items: baseline; gap: 10px; }
 
 .upcoming-list, .rank-list { display: flex; flex-direction: column; gap: 7px; }
+.rank-list { max-height: 330px; overflow-y: auto; padding-right: 2px; }
 .upcoming-row {
   display: flex; align-items: center; gap: 11px;
   padding: 9px 11px; border-radius: 11px;
@@ -731,8 +833,10 @@ onUnmounted(() => {
 .status-pill.is-pending { color: #b57a20; background: rgba(230, 162, 60, 0.13); }
 .status-pill.is-making { color: #4d7fe6; background: rgba(77, 127, 230, 0.13); }
 
-.rank-row { display: flex; align-items: center; gap: 10px; padding: 7px 9px; border-radius: 11px; transition: background 0.18s ease; }
+.rank-row { display: flex; align-items: center; gap: 10px; padding: 7px 9px; border-radius: 11px; transition: background 0.18s ease; cursor: pointer; }
 .rank-row:hover { background: var(--adm-panel); }
+.rank-row.is-active { background: var(--adm-panel-hover); box-shadow: inset 2px 0 0 var(--el-color-primary); }
+.rank-row.is-active .rank-line b { color: var(--el-color-primary); }
 .rank-no {
   flex-shrink: 0; width: 20px; height: 20px; border-radius: 7px;
   display: grid; place-items: center; font-size: clamp(9px, 0.6875vw, 11px); font-weight: 700;
@@ -757,6 +861,12 @@ onUnmounted(() => {
   transform-origin: left;
 }
 @keyframes bar-grow { from { transform: scaleX(0); } }
+.rank-more {
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  padding: 6px 0 2px; font-size: clamp(9.5px, 0.7188vw, 11.5px);
+  color: var(--el-color-primary); cursor: pointer;
+}
+.rank-more:hover { text-decoration: underline; }
 .list-empty { padding: 18px 0; text-align: center; font-size: clamp(10px, 0.75vw, 12px); color: var(--adm-text-placeholder); }
 .engagement {
   margin-top: auto;
@@ -777,6 +887,23 @@ onUnmounted(() => {
 }
 .engagement small { font-size: clamp(8.5px, 0.6562vw, 10.5px); color: var(--adm-text-secondary); }
 .engagement b { font-size: clamp(12px, 0.9375vw, 15px); color: var(--adm-text-primary); }
+
+/* ---------- 全部账号弹窗 ---------- */
+.rank-dialog-hint { margin: 0 0 12px; font-size: 12px; color: var(--adm-text-secondary); }
+.rank-dialog-list { max-height: min(52vh, 460px); overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.rank-dialog-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: 10px; cursor: pointer;
+  border: 1px solid transparent; background: var(--adm-panel);
+}
+.rank-dialog-row:hover { background: var(--adm-panel-hover); }
+.rank-dialog-row.is-active { border-color: var(--el-color-primary); }
+.rank-dialog-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rank-dialog-main b { font-size: 12px; color: var(--adm-text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-dialog-main small { font-size: 10px; color: var(--adm-text-placeholder); }
+.rank-dialog-metrics { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex-shrink: 0; }
+.rank-dialog-metrics span { font-size: 10.5px; color: var(--adm-text-secondary); }
+.rank-dialog-row.is-active .rank-dialog-metrics span:first-child { color: var(--el-color-primary); font-weight: 700; }
 
 /* ---------- 更新提醒 ---------- */
 .reminder-strip {
@@ -815,5 +942,8 @@ onUnmounted(() => {
   .hero-copy h2 { font-size: clamp(18px, 1.3125vw, 21px); }
   .hero-side { width: 100%; justify-content: space-between; }
   .kpi-grid--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .panel-head { flex-wrap: wrap; }
+  .panel-head-actions { width: 100%; justify-content: flex-end; }
+  .caption-actions { flex-wrap: wrap; justify-content: flex-end; }
 }
 </style>

@@ -48,6 +48,7 @@ def _bucket(trend, dt, index):
 @router.get("")
 def summary(
     scope: str = "all",
+    account_key: str = "",
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
@@ -139,7 +140,8 @@ def summary(
     # - 同时纳入制作记录的最新快照与抖音采集行（此前首页只统计前者，漏掉全部采集数据）；
     # - 账号列表以「我的账号」中已添加的账号为基准，未录入作品的账号也动态展示；
     # - 隐藏/删除记录不计入 KPI，与数据中心保持一致。
-    stats = publish_summary(scope=scope, db=db, user=user)
+    # account_key 形如 "id:3" / "name:账号名"，与数据中心下拉选择一致；为空表示全部账号。
+    stats = publish_summary(scope=scope, account_key=account_key or "", db=db, user=user)
     totals = stats.get("total") or {}
     plays_total = int(totals.get("plays") or 0)
     likes_total = int(totals.get("likes") or 0)
@@ -157,6 +159,7 @@ def summary(
             continue
         ranking.append(
             {
+                "key": group.get("key") or "",
                 "name": group.get("name"),
                 "avatar": group.get("avatar") or "",
                 "plays": int(group.get("plays") or 0),
@@ -167,7 +170,17 @@ def summary(
             }
         )
     ranking.sort(key=lambda x: x["plays"], reverse=True)
-    ranking = ranking[:6]
+    # 账号下拉只列「我的账号」中已添加的账号；排行榜本身不截断，
+    # 由前端固定展示前 N 条 + 弹窗查看全部，避免卡片随账号增加无限拉长。
+    account_options = [
+        {
+            "key": g.get("key") or "",
+            "name": g.get("name") or "",
+            "avatar": g.get("avatar") or "",
+        }
+        for g in (stats.get("accounts") or [])
+        if g.get("is_registered") and g.get("name")
+    ]
 
     # 趋势图：按数据中心同一批正常记录的发布时间分桶，避免与 KPI 总量口径打架
     for item in stats.get("items") or []:
@@ -231,6 +244,8 @@ def summary(
         "platform_counts": platform_counts,
         "schedule_trend": schedule_trend,
         "publish_trend": publish_trend,
+        "account_key": account_key or "",
+        "account_options": account_options,
         "account_ranking": ranking,
         "upcoming_ideas": upcoming_ideas,
         "top_characters": [c for c in char_rows if c["production_count"]][:10],
