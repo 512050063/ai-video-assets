@@ -10,15 +10,28 @@
         <el-input v-model="keyword" placeholder="搜索名称" clearable style="width: 180px" @keyup.enter="load">
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
-        <el-select v-model="platform" placeholder="创作平台" clearable style="width: 130px" @change="load">
-          <el-option v-for="p in settings.platformOptions" :key="p.name" :label="p.name" :value="p.name">
-            <OptionBadge :name="p.name" :color="p.color" :image="p.image" :display="p.display" />
-          </el-option>
-        </el-select>
-        <el-select v-model="scope" style="width: 120px" @change="load">
-          <el-option value="all" label="全部成员" />
-          <el-option value="mine" label="仅我的" />
-        </el-select>
+        <FilterSelect
+          v-model="platform"
+          placeholder="创作平台"
+          all-value=""
+          :options="settings.platformOptions.map((p) => ({ value: p.name, label: p.name, raw: p }))"
+          :icon="Connection"
+          style="width: 130px"
+          @change="load"
+        >
+          <template #option="{ option }">
+            <OptionBadge :name="option.raw.name" :color="option.raw.color" :image="option.raw.image" :display="option.raw.display" />
+          </template>
+        </FilterSelect>
+        <FilterSelect
+          v-model="scope"
+          placeholder="成员范围"
+          all-value="all"
+          :options="[{ value: 'mine', label: '仅我的' }]"
+          :icon="User"
+          style="width: 120px"
+          @change="load"
+        />
         <el-button
           v-if="perm.can('productions.create')"
           type="primary"
@@ -591,11 +604,12 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { CircleCheckFilled, Loading, Plus, Search, Timer, VideoCamera, VideoPlay, Warning } from '@element-plus/icons-vue'
+import { CircleCheckFilled, Connection, Loading, Plus, Search, Timer, User, VideoCamera, VideoPlay, Warning } from '@element-plus/icons-vue'
 import PageHeader from '../components/PageHeader.vue'
 import AppPagination from '../components/ui/AppPagination.vue'
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue'
 import DialogHeader from '../components/ui/DialogHeader.vue'
+import FilterSelect from '../components/ui/FilterSelect.vue'
 import OptionBadge from '../components/ui/OptionBadge.vue'
 import StatCard from '../components/ui/StatCard.vue'
 import TagCell from '../components/ui/TagCell.vue'

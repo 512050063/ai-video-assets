@@ -213,9 +213,15 @@
           <el-button class="settings-head-add" size="small" type="danger" plain :icon="Delete" @click="clearLogs">清空日志</el-button>
         </div>
         <div class="log-toolbar">
-          <el-select v-model="logFilter.module" placeholder="全部模块" clearable style="width: 140px" @change="onLogFilterChange">
-            <el-option v-for="m in logModules" :key="m" :label="m" :value="m" />
-          </el-select>
+          <FilterSelect
+            v-model="logFilter.module"
+            placeholder="日志模块"
+            all-value=""
+            :options="logModules.map((m) => ({ value: m, label: m }))"
+            :icon="Files"
+            style="width: 140px"
+            @change="onLogFilterChange"
+          />
           <el-input
             v-model="logFilter.keyword"
             placeholder="搜索操作人 / 操作内容"
@@ -305,6 +311,7 @@ import {
 import PageHeader from '../components/PageHeader.vue'
 import AppPagination from '../components/ui/AppPagination.vue'
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue'
+import FilterSelect from '../components/ui/FilterSelect.vue'
 import ImageUploader from '../components/ui/ImageUploader.vue'
 import { api } from '../api'
 import { PLATFORM_DISPLAY_MODES } from '../api/platforms'

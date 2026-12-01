@@ -11,15 +11,28 @@
         >
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
-        <el-select v-model="platform" placeholder="全部平台" clearable style="width: 120px" @change="load">
-          <el-option v-for="p in publishPlatformOptions" :key="p.name" :label="p.name" :value="p.name">
-            <OptionBadge :name="p.name" :color="p.color" :image="p.image" :display="p.display" />
-          </el-option>
-        </el-select>
-        <el-select v-model="scope" style="width: 120px" @change="load">
-          <el-option label="全部数据" value="all" />
-          <el-option label="仅看我的" value="mine" />
-        </el-select>
+        <FilterSelect
+          v-model="platform"
+          placeholder="平台筛选"
+          all-value=""
+          :options="publishPlatformOptions.map((p) => ({ value: p.name, label: p.name, raw: p }))"
+          :icon="Connection"
+          style="width: 120px"
+          @change="load"
+        >
+          <template #option="{ option }">
+            <OptionBadge :name="option.raw.name" :color="option.raw.color" :image="option.raw.image" :display="option.raw.display" />
+          </template>
+        </FilterSelect>
+        <FilterSelect
+          v-model="scope"
+          placeholder="数据范围"
+          all-value="all"
+          :options="[{ value: 'mine', label: '仅看我的' }]"
+          :icon="UserFilled"
+          style="width: 120px"
+          @change="load"
+        />
         <el-dropdown trigger="click" @command="onAddCommand">
           <el-button type="primary" :icon="Plus" :loading="loggingId !== null || scanning">
             添加账号<el-icon class="el-icon--right"><ArrowDown /></el-icon>
@@ -512,6 +525,7 @@ import jsQR from 'jsqr'
 import PageHeader from '../components/PageHeader.vue'
 import AppPagination from '../components/ui/AppPagination.vue'
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue'
+import FilterSelect from '../components/ui/FilterSelect.vue'
 import OptionBadge from '../components/ui/OptionBadge.vue'
 import StatCard from '../components/ui/StatCard.vue'
 import { usePermissionStore } from '../stores/permission'

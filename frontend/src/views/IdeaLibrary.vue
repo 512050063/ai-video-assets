@@ -15,14 +15,23 @@
         >
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
-        <el-select v-model="usage" style="width: 108px">
-          <el-option v-for="u in USAGE_FILTER_OPTIONS" :key="u.value" :label="u.label" :value="u.value" />
-        </el-select>
-        <el-select v-model="scope" style="width: 118px" @change="load">
-          <el-option value="all" label="全部成员" />
-          <el-option value="mine" label="我的创意" />
-          <el-option value="planned" label="我的计划" />
-        </el-select>
+        <FilterSelect
+          v-model="usage"
+          placeholder="使用状态"
+          all-value="all"
+          :options="USAGE_FILTER_OPTIONS.filter((u) => u.value !== 'all')"
+          :icon="CircleCheckFilled"
+          style="width: 118px"
+        />
+        <FilterSelect
+          v-model="scope"
+          placeholder="成员范围"
+          all-value="all"
+          :options="[{ value: 'mine', label: '我的创意' }, { value: 'planned', label: '我的计划' }]"
+          :icon="User"
+          style="width: 118px"
+          @change="load"
+        />
         <el-button v-if="perm.can('ideas.create')" type="primary" :icon="Plus" @click="openCreate">收集创意</el-button>
       </template>
     </PageHeader>
@@ -505,12 +514,14 @@ import {
   Plus,
   Search,
   Star,
-  Timer
+  Timer,
+  User
 } from '@element-plus/icons-vue'
 import PageHeader from '../components/PageHeader.vue'
 import AppPagination from '../components/ui/AppPagination.vue'
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue'
 import DialogHeader from '../components/ui/DialogHeader.vue'
+import FilterSelect from '../components/ui/FilterSelect.vue'
 import OptionBadge from '../components/ui/OptionBadge.vue'
 import SocialIcon from '../components/ui/SocialIcon.vue'
 import StatCard from '../components/ui/StatCard.vue'

@@ -10,10 +10,15 @@
         <el-input v-model="keyword" placeholder="搜索素材名称" clearable style="width: 200px" @keyup.enter="reloadAll" @clear="reloadAll">
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
-        <el-select v-model="scope" style="width: 120px" @change="reloadAll">
-          <el-option value="all" label="全部成员" />
-          <el-option value="mine" label="仅我的" />
-        </el-select>
+        <FilterSelect
+          v-model="scope"
+          placeholder="成员范围"
+          all-value="all"
+          :options="[{ value: 'mine', label: '仅我的' }]"
+          :icon="User"
+          style="width: 120px"
+          @change="reloadAll"
+        />
       </template>
     </PageHeader>
 
@@ -293,11 +298,12 @@
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { CircleCheckFilled, Delete, Edit, FolderOpened, Picture, Plus, Search, Sort, UploadFilled, WarningFilled } from '@element-plus/icons-vue'
+import { CircleCheckFilled, Delete, Edit, FolderOpened, Picture, Plus, Search, Sort, UploadFilled, User, WarningFilled } from '@element-plus/icons-vue'
 import PageHeader from '../components/PageHeader.vue'
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue'
 import DialogHeader from '../components/ui/DialogHeader.vue'
 import DuplicateImageDialog from '../components/ui/DuplicateImageDialog.vue'
+import FilterSelect from '../components/ui/FilterSelect.vue'
 import { api } from '../api'
 import { useAuthStore } from '../stores/auth'
 

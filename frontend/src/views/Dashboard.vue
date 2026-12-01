@@ -62,11 +62,14 @@
               </div>
             </div>
             <div class="panel-head-actions">
-              <el-select
+              <FilterSelect
                 v-model="selectedCreator"
                 class="filter-select filter-select--creator"
+                variant="ghost"
                 size="small"
-                placeholder="全部成员"
+                placeholder="创作成员"
+                all-value="__all__"
+                :options="creatorOptions.map((c) => ({ value: c.key, label: c.name, raw: c }))"
                 @change="onCreatorChange"
               >
                 <template #prefix>
@@ -78,20 +81,14 @@
                   >{{ (currentCreator.name || '?').slice(0, 1) }}</span>
                   <span v-else class="filter-avatar filter-avatar--all"><el-icon><User /></el-icon></span>
                 </template>
-                <el-option value="__all__" label="全部成员">
+                <template #option="{ option }">
                   <div class="filter-option">
-                    <span class="filter-avatar filter-avatar--all"><el-icon><User /></el-icon></span>
-                    <span class="filter-option-name">全部成员</span>
+                    <img v-if="option.raw.avatar" class="filter-avatar" :src="option.raw.avatar" :alt="option.raw.name" />
+                    <span v-else class="filter-avatar" :style="{ background: option.raw.color || '#e8edf7' }">{{ (option.raw.name || '?').slice(0, 1) }}</span>
+                    <span class="filter-option-name">{{ option.raw.name }}</span>
                   </div>
-                </el-option>
-                <el-option v-for="c in creatorOptions" :key="c.key" :value="c.key" :label="c.name">
-                  <div class="filter-option">
-                    <img v-if="c.avatar" class="filter-avatar" :src="c.avatar" :alt="c.name" />
-                    <span v-else class="filter-avatar" :style="{ background: c.color || '#e8edf7' }">{{ (c.name || '?').slice(0, 1) }}</span>
-                    <span class="filter-option-name">{{ c.name }}</span>
-                  </div>
-                </el-option>
-              </el-select>
+                </template>
+              </FilterSelect>
               <button class="panel-link" @click="router.push('/ideas')">
                 创意排期 <el-icon><ArrowRight /></el-icon>
               </button>
@@ -142,31 +139,28 @@
               </div>
             </div>
             <div class="panel-head-actions">
-              <el-select
+              <FilterSelect
                 v-model="selectedAccount"
                 class="filter-select filter-select--account"
+                variant="ghost"
                 size="small"
-                placeholder="全部账号"
+                placeholder="发布账号"
+                all-value="__all__"
+                :options="accountOptions.map((a) => ({ value: a.key, label: a.name, raw: a }))"
                 @change="onAccountChange"
               >
                 <template #prefix>
                   <img v-if="currentAccountAvatar" class="filter-avatar" :src="currentAccountAvatar" :alt="card.name" />
-                  <span v-else class="filter-avatar filter-avatar--all"><el-icon><User /></el-icon></span>
+                  <span v-else class="filter-avatar filter-avatar--all"><el-icon><DataLine /></el-icon></span>
                 </template>
-                <el-option value="__all__" label="全部账号">
+                <template #option="{ option }">
                   <div class="filter-option">
-                    <span class="filter-avatar filter-avatar--all"><el-icon><DataLine /></el-icon></span>
-                    <span class="filter-option-name">全部账号</span>
-                  </div>
-                </el-option>
-                <el-option v-for="a in accountOptions" :key="a.key" :value="a.key" :label="a.name">
-                  <div class="filter-option">
-                    <img v-if="a.avatar" class="filter-avatar" :src="a.avatar" :alt="a.name" />
+                    <img v-if="option.raw.avatar" class="filter-avatar" :src="option.raw.avatar" :alt="option.raw.name" />
                     <span v-else class="filter-avatar filter-avatar--all"><el-icon><User /></el-icon></span>
-                    <span class="filter-option-name">{{ a.name }}</span>
+                    <span class="filter-option-name">{{ option.raw.name }}</span>
                   </div>
-                </el-option>
-              </el-select>
+                </template>
+              </FilterSelect>
               <button class="panel-link" @click="router.push('/publish-stats')">
                 数据中心 <el-icon><ArrowRight /></el-icon>
               </button>
@@ -308,6 +302,7 @@ import {
   VideoPlay
 } from '@element-plus/icons-vue'
 import PageHeader from '../components/PageHeader.vue'
+import FilterSelect from '../components/ui/FilterSelect.vue'
 import TrendChart from '../components/ui/TrendChart.vue'
 import { api, personTagStyle } from '../api'
 import { useAuthStore } from '../stores/auth'
@@ -806,16 +801,7 @@ onUnmounted(() => {
 .panel-head-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 .filter-select { width: 132px; }
 .filter-select--creator { width: 124px; }
-/* 与原「全部成员」筛选一致：无背景、无边框，仅保留头像与文字 */
-.filter-select :deep(.el-select__wrapper) {
-  min-height: 28px; padding: 0 2px; border-radius: 0;
-  background: transparent; box-shadow: none;
-  transition: background 0.18s ease;
-}
-.filter-select:hover :deep(.el-select__wrapper),
-.filter-select:focus-within :deep(.el-select__wrapper) { background: transparent; box-shadow: none; }
-.filter-select :deep(.el-select__selected-item) { font-size: clamp(9.5px, 0.7188vw, 11.5px); font-weight: 600; color: var(--adm-text-secondary); }
-.filter-select :deep(.el-select__caret) { color: var(--adm-text-placeholder); }
+/* ghost 外观由 FilterSelect 的 --ghost 变体统一处理，这里只保留头像与选项布局 */
 .filter-avatar {
   flex-shrink: 0; width: 18px; height: 18px; border-radius: 6px; object-fit: cover;
   display: inline-grid; place-items: center; margin-right: 4px;

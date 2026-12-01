@@ -7,14 +7,24 @@
       desc="发布与数据 · 选择平台账号发布视频，记录播放、点赞、评论与转发，按时间留痕可追踪增长"
     >
       <template #extra>
-        <el-select v-model="scope" style="width: 120px" @change="load">
-          <el-option value="all" label="全部成员" />
-          <el-option value="mine" label="仅我的" />
-        </el-select>
-        <el-select v-model="dataStatus" placeholder="全部状态" style="width: 120px" @change="onStatusChange">
-          <el-option value="" label="全部状态" />
-          <el-option v-for="s in DATA_STATUS_OPTIONS" :key="s.value" :value="s.value" :label="s.label" />
-        </el-select>
+        <FilterSelect
+          v-model="scope"
+          placeholder="成员范围"
+          all-value="all"
+          :options="[{ value: 'mine', label: '仅我的' }]"
+          :icon="UserFilled"
+          style="width: 120px"
+          @change="load"
+        />
+        <FilterSelect
+          v-model="dataStatus"
+          placeholder="数据状态"
+          all-value=""
+          :options="DATA_STATUS_OPTIONS.map((s) => ({ value: s.value, label: s.label }))"
+          :icon="Connection"
+          style="width: 120px"
+          @change="onStatusChange"
+        />
         <el-button type="primary" :icon="VideoPlay" @click="openAutoFetch">获取抖音数据</el-button>
       </template>
     </PageHeader>
@@ -330,26 +340,46 @@
     </template>
     <div class="auto-body">
       <div class="auto-query">
-        <el-select
+        <FilterSelect
           v-model="auto.account_id"
+          variant="ghost"
           placeholder="选择账号"
+          all-value="__none__"
+          :clearable="false"
+          :options="douyinAccounts.map((a) => ({ value: a.id, label: a.name, raw: a }))"
           style="width: 180px"
           @change="clearAutoResult"
         >
-          <el-option
-            v-for="a in douyinAccounts"
-            :key="a.id"
-            :label="a.name"
-            :value="a.id"
-          />
-        </el-select>
-        <el-select v-model="auto.limit" style="width: 128px">
-          <el-option value="all" label="全部" />
-          <el-option :value="1" label="最近 1 条" />
-          <el-option :value="5" label="最近 5 条" />
-          <el-option :value="10" label="最近 10 条" />
-          <el-option :value="20" label="最近 20 条" />
-        </el-select>
+          <template #prefix>
+            <img
+              v-if="currentAutoAccount?.avatar"
+              class="auto-account-avatar"
+              :src="currentAutoAccount.avatar"
+              alt=""
+            />
+            <span v-else class="auto-account-avatar is-empty"><el-icon><UserFilled /></el-icon></span>
+          </template>
+          <template #option="{ option }">
+            <div class="auto-account-option">
+              <img v-if="option.raw.avatar" class="auto-account-avatar" :src="option.raw.avatar" alt="" />
+              <span v-else class="auto-account-avatar is-empty"><el-icon><UserFilled /></el-icon></span>
+              <span>{{ option.raw.name }}</span>
+            </div>
+          </template>
+        </FilterSelect>
+        <FilterSelect
+          v-model="auto.limit"
+          placeholder="采集条数"
+          all-value="all"
+          :options="[
+            { value: 1, label: '最近 1 条' },
+            { value: 5, label: '最近 5 条' },
+            { value: 10, label: '最近 10 条' },
+            { value: 20, label: '最近 20 条' }
+          ]"
+          :icon="VideoPlay"
+          style="width: 128px"
+        />
         <el-button type="primary" :loading="auto.loading" @click="fetchDouyinList">
           获取视频列表
         </el-button>
@@ -527,6 +557,7 @@ import PageHeader from '../components/PageHeader.vue'
 import AppPagination from '../components/ui/AppPagination.vue'
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue'
 import DialogHeader from '../components/ui/DialogHeader.vue'
+import FilterSelect from '../components/ui/FilterSelect.vue'
 import OptionBadge from '../components/ui/OptionBadge.vue'
 import SocialIcon from '../components/ui/SocialIcon.vue'
 import StatCard from '../components/ui/StatCard.vue'
@@ -672,6 +703,9 @@ const douyinAccounts = computed(() => {
     return rank(a) - rank(b)
   })
 })
+
+// 采集弹窗账号下拉：选中态显示头像 + 账号名
+const currentAutoAccount = computed(() => douyinAccounts.value.find((a) => a.id === auto.account_id) || null)
 
 const summary = computed(() => ({ count: summaryCount.value }))
 
@@ -1593,6 +1627,19 @@ onMounted(async () => {
 /* 自动采集 */
 .auto-body { display: flex; flex-direction: column; gap: 14px; }
 .auto-query { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+/* 采集弹窗账号下拉：无边框无背景 + 头像账号 */
+.auto-query .filter-select-unified--ghost :deep(.el-select__wrapper) {
+  min-height: 32px;
+  padding: 0 6px;
+}
+.auto-account-avatar {
+  flex-shrink: 0; width: 20px; height: 20px; border-radius: 6px; object-fit: cover;
+  display: inline-grid; place-items: center; margin-right: 6px;
+  font-size: 10px; color: var(--adm-text-secondary); background: rgba(91, 143, 249, 0.14);
+}
+.auto-account-avatar :deep(svg) { width: 12px; height: 12px; }
+.auto-account-option { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.auto-account-option .auto-account-avatar { margin-right: 0; }
 .auto-config {
   padding: 10px 12px;
   border-radius: 10px;
