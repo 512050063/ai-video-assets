@@ -260,6 +260,149 @@ def summary(
     }
 
 
+@router.get("/creation-card")
+def creation_card(
+    creator_key: str = "",
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """创作任务统计卡专用轻量接口：按创作者过滤欢迎条 / 视频制作排期模块。
+
+    仅 statistics 创作任务使用创意的 creator_id（缺省回退 owner_id）与制作记录的 owner_id，
+    与账号发布数据完全隔离；切换创作者不触发整页 /dashboard 请求。
+    """
+    try:
+        from .ideas import _promote_due_ideas
+        _promote_due_ideas(db)
+    except Exception:
+        pass
+
+    ideas_all = _collect(db, Idea, user, "all")
+    productions_all = _collect(db, Production, user, "all")
+
+    user_rows = db.query(User).filter(User.is_active.is_(True)).all()
+    user_names = {u.id: u.nickname or u.username for u in user_rows}
+    user_colors = {u.id: u.tag_color for u in user_rows}
+    relevant_ids = set()
+    for i in ideas_all:
+        if i.creator_id:
+            relevant_ids.add(i.creator_id)
+        if i.owner_id:
+            relevant_ids.add(i.owner_id)
+    for v in productions_all:
+        if v.owner_id:
+            relevant_ids.add(v.owner_id)
+    creator_options = [
+        {
+            "key": f"id:{u.id}",
+            "name": u.nickname or u.username,
+            "avatar": u.avatar or "",
+            "color": u.tag_color or "",
+        }
+        for u in sorted(user_rows, key=lambda x: x.id)
+        if u.module_role == "production" or u.id in relevant_ids
+    ]
+
+    is_all = not creator_key or creator_key == "__all__"
+    creator_id = None
+    if not is_all and creator_key.startswith("id:"):
+        try:
+            creator_id = int(creator_key.split(":", 1)[1])
+        except ValueError:
+            creator_id = None
+    if creator_id is not None and not any(c["key"] == creator_key for c in creator_options):
+        legacy = db.query(User).get(creator_id)
+        if legacy:
+            creator_options.insert(
+                0,
+                {
+                    "key": f"id:{legacy.id}",
+                    "name": legacy.nickname or legacy.username,
+                    "avatar": legacy.avatar or "",
+                    "color": legacy.tag_color or "",
+                },
+            )
+
+    ideas = (
+        ideas_all
+        if is_all
+        else [
+            i
+            for i in ideas_all
+            if i.creator_id == creator_id or (i.creator_id is None and i.owner_id == creator_id)
+        ]
+    )
+    productions = (
+        productions_all
+        if is_all
+        else [v for v in productions_all if v.owner_id == creator_id]
+    )
+
+    idea_counts = {"未使用": 0, "已排期": 0, "制作中": 0, "待发布": 0, "已完成": 0}
+    for i in ideas:
+        idea_counts[i.status] = idea_counts.get(i.status, 0) + 1
+    prod_counts = {"制作中": 0, "待发布": 0, "已完成": 0, "已发布": 0, "废弃": 0}
+    for v in productions:
+        prod_counts[v.status] = prod_counts.get(v.status, 0) + 1
+
+    trend_dates, trend_index = _trend_frame()
+    schedule_trend = [
+        {"date": d.strftime("%m-%d"), "planned": 0, "completed": 0, "published": 0}
+        for d in trend_dates
+    ]
+    for i in ideas:
+        idx = _bucket(schedule_trend, i.planned_at, trend_index)
+        if idx is not None:
+            schedule_trend[idx]["planned"] += 1
+    for v in productions:
+        for field, key in (("completed_at", "completed"), ("published_at", "published")):
+            idx = _bucket(schedule_trend, getattr(v, field, None), trend_index)
+            if idx is not None:
+                schedule_trend[idx][key] += 1
+
+    upcoming = sorted(
+        [i for i in ideas if i.status in ("已排期", "制作中")],
+        key=lambda i: i.planned_at or i.created_at or datetime.max,
+    )[:5]
+    upcoming_ideas = [
+        {
+            "id": i.id,
+            "title": i.title or "未命名创意",
+            "status": i.status,
+            "priority": i.priority or 2,
+            "date": i.planned_at.strftime("%m-%d") if i.planned_at else "待定",
+            "owner": user_names.get(i.creator_id) or user_names.get(i.owner_id) or "未指定",
+            "owner_color": user_colors.get(i.creator_id) or user_colors.get(i.owner_id) or "",
+            "cover": i.cover or "",
+        }
+        for i in upcoming
+    ]
+
+    published = prod_counts["已完成"] + prod_counts["已发布"]
+    hero = {
+        "idea_unused": idea_counts["未使用"],
+        "schedule_pending": idea_counts["已排期"],
+        "production_making": prod_counts["制作中"],
+        "production_total": len(productions),
+        "production_published": published,
+        "flow_rate": round(published / len(productions) * 100) if productions else 0,
+        "is_all": is_all,
+    }
+
+    return {
+        "creator_key": "" if is_all else creator_key,
+        "is_all": is_all,
+        "creators": creator_options,
+        "hero": hero,
+        "schedule_pending": idea_counts["已排期"],
+        "production_making": prod_counts["制作中"],
+        "production_pending_release": prod_counts["待发布"],
+        "production_published": published,
+        "schedule_trend": schedule_trend,
+        "upcoming_ideas": upcoming_ideas,
+    }
+
+
 @router.get("/publish-card")
 def publish_card(
     scope: str = "all",
@@ -267,9 +410,9 @@ def publish_card(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """首页统计卡专用轻量接口：按「全部账号 / 单账号」返回 KPI / 趋势 / 账号资料。
+    """账号视频发布数据专用轻量接口：按「全部账号 / 单账号」返回 KPI / 趋势 / 账号排行。
 
-    切换账号时前端只调本接口，不重新拉取整页 dashboard，避免排期等无关区域重渲染。
+    只统计与账号绑定的发布数据，不包含创作任务；切换账号时前端只调本接口。
     """
     accounts = sorted(_collect(db, PublishAccount, user, scope), key=lambda a: a.id)
     account_options = [
@@ -315,41 +458,6 @@ def publish_card(
         )
     ranking.sort(key=lambda x: x["plays"], reverse=True)
 
-    # 欢迎条「今日重点 / 发布完成率」随账号统计：
-    # - 制作记录直接按 publish_account_id 过滤；
-    # - 创意无账号字段，通过绑定的制作记录归属账号（未进入制作、无制作记录的创意只在「全部账号」口径统计）。
-    account_id = None
-    if not is_all and current_key.startswith("id:"):
-        try:
-            account_id = int(current_key.split(":", 1)[1])
-        except ValueError:
-            account_id = None
-    ideas = _collect(db, Idea, user, scope)
-    productions = _collect(db, Production, user, scope)
-    scoped_ideas = ideas
-    scoped_productions = productions
-    if account_id is not None:
-        scoped_productions = [v for v in productions if v.publish_account_id == account_id]
-        bound_idea_ids = {v.idea_id for v in scoped_productions if v.idea_id}
-        scoped_ideas = [i for i in ideas if i.id in bound_idea_ids]
-    hero_idea_counts = {}
-    for i in scoped_ideas:
-        hero_idea_counts[i.status] = hero_idea_counts.get(i.status, 0) + 1
-    hero_prod_counts = {}
-    for v in scoped_productions:
-        hero_prod_counts[v.status] = hero_prod_counts.get(v.status, 0) + 1
-    hero_total = len(scoped_productions)
-    hero_published = hero_prod_counts.get("已完成", 0) + hero_prod_counts.get("已发布", 0)
-    hero = {
-        "idea_unused": hero_idea_counts.get("未使用", 0),
-        "schedule_pending": hero_idea_counts.get("已排期", 0),
-        "production_making": hero_prod_counts.get("制作中", 0),
-        "production_total": hero_total,
-        "production_published": hero_published,
-        "flow_rate": round(hero_published / hero_total * 100) if hero_total else 0,
-        "is_all": is_all,
-    }
-
     trend_dates, trend_index = _trend_frame()
     publish_trend = [
         {"date": d.strftime("%m-%d"), "plays": 0, "likes": 0, "count": 0}
@@ -386,5 +494,4 @@ def publish_card(
         "snapshot_count": sum(int(x["count"]) for x in publish_trend),
         "accounts": account_options,
         "account_ranking": ranking,
-        "hero": hero,
     }
