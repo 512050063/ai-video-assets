@@ -396,18 +396,34 @@ def run_auto_update(
                 "likes_count": account.likes_count or 0,
                 "followers_count": account.followers_count or 0,
             }
+            info_note = ""
             try:
                 info = fetch_info(collect_query, "auto", profile_key=profile_key) or {}
             except CollectError as exc:
-                failed += 1
-                account.douyin_login_status = "需验证"
-                details.append({
-                    "account_id": account.id,
-                    "account_name": account.name,
-                    "status": "failed",
-                    "message": exc.message,
-                })
-                continue
+                # 主页资料抓取失败 ≠ 登录态失效。抖音主页偶发风控 / 空数据会返回
+                # 「页面未返回账号数据」，但账号专属 profile 的会话往往仍然有效。
+                # 此时复核一次登录态：有效则用校验带回的资料回填并保持在线，
+                # 避免定时任务把在线账号误标「需验证」（前端显示为离线）。
+                state = None
+                if not getattr(exc, "need_login", False):
+                    try:
+                        state = check_login_state(profile_key) or {}
+                    except Exception:
+                        state = None
+                if state and state.get("logged_in"):
+                    info = dict(state)
+                    info.pop("logged_in", None)
+                    info_note = "主页资料抓取失败，已用登录态校验资料回填"
+                else:
+                    failed += 1
+                    account.douyin_login_status = "需验证"
+                    details.append({
+                        "account_id": account.id,
+                        "account_name": account.name,
+                        "status": "failed",
+                        "message": exc.message,
+                    })
+                    continue
             except Exception as exc:  # pragma: no cover
                 failed += 1
                 details.append({
@@ -453,11 +469,12 @@ def run_auto_update(
                 previous=before,
             ))
             updated += 1
+            detail_message = "；".join(x for x in (info_note, video_note) if x) or f"已更新，采集到 {fetched_count} 条作品"
             details.append({
                 "account_id": account.id,
                 "account_name": account.name,
                 "status": "updated",
-                "message": video_note or f"已更新，采集到 {fetched_count} 条作品",
+                "message": detail_message,
                 "video_count": account.video_count or 0,
                 "likes_count": account.likes_count or 0,
                 "followers_count": account.followers_count or 0,
