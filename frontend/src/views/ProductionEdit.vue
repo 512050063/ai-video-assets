@@ -176,22 +176,22 @@
             <div class="tl-item">
               <div class="tl-dot" :class="{ 'is-done': !!form.produced_at }" />
               <div class="tl-body">
-                <div class="tl-label">制作时间</div>
-                <el-date-picker v-model="form.produced_at" type="datetime" placeholder="未开始" size="small" style="width: 100%" />
+                <div class="tl-label">开始时间</div>
+                <div class="tl-value">{{ formatDateTime(form.produced_at, '未开始') }}</div>
               </div>
             </div>
             <div class="tl-item">
               <div class="tl-dot" :class="{ 'is-done': !!form.completed_at }" />
               <div class="tl-body">
                 <div class="tl-label">完成时间</div>
-                <el-date-picker v-model="form.completed_at" type="datetime" placeholder="未完成" size="small" style="width: 100%" />
+                <div class="tl-value">{{ formatDateTime(form.completed_at, '未完成') }}</div>
               </div>
             </div>
             <div class="tl-item">
               <div class="tl-dot" :class="{ 'is-done': !!form.published_at }" />
               <div class="tl-body">
                 <div class="tl-label">发布时间</div>
-                <el-date-picker v-model="form.published_at" type="datetime" placeholder="未发布" size="small" style="width: 100%" />
+                <div class="tl-value">{{ formatDateTime(form.published_at, '未发布') }}</div>
               </div>
             </div>
           </div>
@@ -347,6 +347,10 @@ async function save() {
   saving.value = true
   try {
     const payload = { ...form }
+    // 时间字段由状态流转自动记录，不随编辑表单回传
+    delete payload.produced_at
+    delete payload.completed_at
+    delete payload.published_at
     if (isEdit.value) {
       const { data } = await api.put(`/productions/${route.params.id}`, payload)
       applyDetail(data)
@@ -423,6 +427,7 @@ watch(() => route.params.id, async (id) => { if (id) await load() })
 .tl-dot.is-done { background: var(--el-color-primary); box-shadow: 0 0 0 1px rgba(64, 158, 255, 0.4); }
 .tl-body { flex: 1; min-width: 0; }
 .tl-label { font-size: clamp(10.5px, 0.7812vw, 12.5px); color: var(--adm-text-secondary); margin-bottom: 4px; }
+.tl-value { font-size: clamp(11px, 0.8125vw, 13px); color: var(--adm-text-regular); line-height: 20px; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
 /* 图标显示模式下的平台选项 */
 .platform-opt-icon { display: inline-grid; place-items: center; cursor: default; }

@@ -64,12 +64,16 @@ def transition(
     target: str,
     *,
     reason: str = "manual",
-    completed_at=None,
     from_status: str | None = None,
 ) -> Production:
     """执行一次受约束的状态迁移，并同步时间字段与来源创意。
 
     reason=manual 为人工流转；bind / unbind 为发布数据绑定事件。
+
+    时间语义（唯一口径）：
+    - produced_at：保存创作计划、进入「制作中」的那一刻，不由人工指定；
+    - completed_at：制作中转为「待发布」的那一刻，不由人工指定；
+    - published_at：绑定发布数据、转为「已完成」的那一刻。
     """
     current = from_status or production.status or STATUS_MAKING
     if target not in {STATUS_MAKING, STATUS_PENDING, STATUS_ABANDONED, STATUS_PUBLISHED}:
@@ -95,11 +99,13 @@ def transition(
 
     now = datetime.now()
     if target == STATUS_MAKING:
+        # 开始时间取保存创作计划、转入制作中的当前时刻；已有值不覆盖
         production.produced_at = production.produced_at or now
         production.completed_at = None
         production.published_at = None
     elif target == STATUS_PENDING:
-        production.completed_at = completed_at or production.completed_at or now
+        # 完成时间取制作中转为待发布的当前时刻，禁止人工回填历史日期
+        production.completed_at = now
         production.published_at = None
     elif target == STATUS_ABANDONED:
         production.published_at = None

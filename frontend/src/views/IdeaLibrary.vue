@@ -886,8 +886,8 @@ function openEdit(row) {
     share_count: row.share_count || 0,
     duration: row.duration != null ? row.duration : null,
     published_at: row.published_at ? formatDate(row.published_at) : null,
-    creator_id: row.creator_id || null, priority: row.priority || 2,
-    planned_at: row.planned_at ? formatDate(row.planned_at) + 'T00:00:00' : null
+    // 创作计划（计划发布日期）只在创作计划弹窗中修改，编辑创意不回传
+    creator_id: row.creator_id || null, priority: row.priority || 2
   }
   dialog.visible = true
   loadCreators()

@@ -571,17 +571,10 @@
           </div>
         </div>
         <div class="complete-field">
-          <label>完成日期</label>
-          <el-date-picker
-            v-model="completeDialog.date"
-            type="date"
-            value-format="YYYY-MM-DD"
-            placeholder="选择完成日期"
-            :disabled-date="disableFutureDate"
-            style="width: 100%"
-          />
+          <label>完成时间</label>
+          <div class="complete-time-auto">确认后自动记录为当前时间</div>
         </div>
-        <p class="complete-tip">默认今天，可修改为实际完成日期；时间部分不计入统计。</p>
+        <p class="complete-tip">完成时间指从「制作中」转为「待发布」的时刻，由系统自动记录，不可手动回填。</p>
       </div>
       <template #footer>
         <el-button @click="completeDialog.visible = false">取消</el-button>
@@ -640,20 +633,8 @@ const statusConfirm = reactive({
 })
 // 待发布→返工 / 废弃：底部两个按钮直接决定目标状态
 const statusChoice = reactive({ visible: false, loading: false, row: null })
-// 制作中→待发布：选择完成日期（默认今天）
-const completeDialog = reactive({ visible: false, loading: false, row: null, date: '' })
-
-function todayString() {
-  const d = new Date()
-  const p = (n) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-}
-// 完成日期不能晚于今天（不能提前完成）：禁用今天之后的所有日期
-function disableFutureDate(date) {
-  const now = new Date()
-  now.setHours(23, 59, 59, 999)
-  return date.getTime() > now.getTime()
-}
+// 制作中→待发布：完成时间由后端按状态流转时刻自动记录，无需手选
+const completeDialog = reactive({ visible: false, loading: false, row: null })
 // 五项统计：内部「废弃 / 已完成」展示为「已废弃 / 已发布」
 const counts = computed(() => {
   const all = list.value
@@ -881,9 +862,8 @@ function openStatusConfirm(row) {
       ElMessage.warning(`请先补全制作信息：${missing.join('、')}，再确认完成`)
       return
     }
-    // 制作中→待发布：弹窗选择完成日期（默认今天）
+    // 制作中→待发布：确认弹窗（完成时间自动记录）
     completeDialog.row = row
-    completeDialog.date = todayString()
     completeDialog.visible = true
     return
   } else if (row.status === '待发布') {
@@ -942,24 +922,13 @@ async function doStatusChoice(target) {
   }
 }
 
-// 制作中确认完成：把所选日期（当天 23:59:59）作为完成时间写入，状态改为待发布
+// 制作中确认完成：只改状态，完成时间由后端按实际流转时刻自动写入
 async function doCompleteProduction() {
   const row = completeDialog.row
   if (!row) return
-  if (!completeDialog.date) {
-    ElMessage.warning('请选择完成日期')
-    return
-  }
-  if (completeDialog.date > todayString()) {
-    ElMessage.warning('完成日期不能晚于今天，不能提前完成')
-    return
-  }
   completeDialog.loading = true
   try {
-    const completedAt = `${completeDialog.date}T23:59:59`
-    const { data } = await api.put(`/productions/${row.id}`, {
-      status: '待发布', completed_at: completedAt
-    })
+    const { data } = await api.put(`/productions/${row.id}`, { status: '待发布' })
     row.status = data.status
     row.produced_at = data.produced_at
     row.completed_at = data.completed_at
@@ -1157,6 +1126,17 @@ onMounted(async () => {
   font-size: clamp(11px, 0.8125vw, 13px);
   font-weight: 600;
   color: var(--adm-text-regular);
+}
+.complete-time-auto {
+  width: 100%;
+  padding: 7px 11px;
+  border: 1px solid var(--adm-border);
+  border-radius: 6px;
+  background: var(--adm-panel-soft, #f8fafc);
+  color: var(--adm-text-regular);
+  font-size: clamp(11px, 0.8125vw, 13px);
+  line-height: 20px;
+  box-sizing: border-box;
 }
 .complete-tip { margin: 10px 0 0; font-size: clamp(10px, 0.75vw, 12px); color: var(--adm-text-placeholder); line-height: 1.5; }
 

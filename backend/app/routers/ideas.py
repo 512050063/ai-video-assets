@@ -190,10 +190,12 @@ def _apply_in(db: Session, idea: Idea, data: IdeaIn):
         video_id = idea.video_id or ""
 
     old_tags = list(idea.tags or [])
+    # planned_at 是「计划发布日期」，只在创作计划（/arrange、/cancel-plan、
+    # 兼容旧接口 /schedule）中写入；创意编辑、状态流转一律不碰，避免被其他位置干扰。
     for field in (
         "title", "cover", "category_id", "douyin_url", "share_text", "author", "remark",
         "play_count", "like_count", "comment_count", "collect_count", "share_count",
-        "duration", "published_at", "priority", "planned_at",
+        "duration", "published_at", "priority",
         "creator_id", "is_backup",
     ):
         if field in provided:

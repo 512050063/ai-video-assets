@@ -120,17 +120,13 @@ def _apply_in(db: Session, production: Production, data: ProductionIn):
     if "owner_id" in provided and data.owner_id is not None:
         if not db.query(User).get(data.owner_id):
             raise HTTPException(status_code=400, detail="制作人不存在")
-    # 完成日期不能晚于今天（不能提前完成）；前端日期控件已禁用未来日期，后端兜底防止绕过
-    if "completed_at" in provided and data.completed_at is not None:
-        if data.completed_at.date() > datetime.now().date():
-            raise HTTPException(status_code=400, detail="完成日期不能晚于今天，不能提前完成")
-
     old_tags = list(production.tags or [])
+    # produced_at / completed_at / published_at 由状态机按实际流转自动记录，
+    # 不接受前端传值，避免人工回填导致「完成早于开始」或覆盖真实时间。
     for field in (
         "title", "cover", "author", "douyin_url", "video_file", "idea_id", "category_id",
         "platform", "publish_platform", "publish_account_id", "owner_id", "status",
-        "reference_url", "duration", "produced_at", "completed_at",
-        "published_at", "published_url", "remark",
+        "reference_url", "duration", "published_url", "remark",
     ):
         if field in provided:
             setattr(production, field, getattr(data, field))
@@ -147,12 +143,14 @@ def _apply_in(db: Session, production: Production, data: ProductionIn):
         if removed:
             drop_tags(db, removed)
 
-    # ---- 时间信息随状态自动流转 ----
-    # 制作中 → 开始时间；待发布/废弃 → 完成时间；已完成 → 发布时间（并补齐完成时间）
+    # ---- 时间信息只由状态流转自动记录，前端不可指定 ----
+    # 开始时间 = 保存创作计划进入制作中的时刻；
+    # 完成时间 = 制作中转为待发布的时刻（由 workflow.transition 写入）；
+    # 发布时间 = 绑定发布数据转为已完成的时刻。
     now = datetime.now()
     if production.status == STATUS_MAKING and production.produced_at is None:
         production.produced_at = now
-    if production.status in (STATUS_PENDING, STATUS_ABANDONED) and production.completed_at is None:
+    if production.status == STATUS_PENDING and production.completed_at is None:
         production.completed_at = now
     if production.status == "已完成":
         if production.published_at is None:
@@ -423,10 +421,7 @@ def update_production(
     _apply_in(db, production, data)
     # 状态变更统一走状态机：校验合法流转、时间戳与来源创意同步
     if "status" in data.model_fields_set and data.status != old_status:
-        transition(
-            db, production, data.status,
-            completed_at=data.completed_at, from_status=old_status,
-        )
+        transition(db, production, data.status, from_status=old_status)
     # 人物绑定 / 附件同样只在显式传入时才同步，避免部分更新清空关联
     if "characters" in data.model_fields_set:
         _sync_characters(db, production, data.characters)
