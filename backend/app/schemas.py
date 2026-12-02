@@ -582,6 +582,8 @@ class IdeaDetailOut(IdeaOut):
     production_id: Optional[int] = None
     production_title: Optional[str] = None
     production_status: Optional[str] = None
+    # 初次制定计划的时间（开始时间来源），供核对用；前端不展示
+    first_produced_at: Optional[datetime] = None
     owner_id: Optional[int] = None
     owner_name: Optional[str] = None
     owner_color: Optional[str] = None

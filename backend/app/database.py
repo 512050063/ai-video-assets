@@ -149,6 +149,21 @@ def run_migrations():
         # 创意：创作安排（优先级 + 排期日期）
         _add_column(conn, "ideas", "priority", "INTEGER DEFAULT 2")
         _add_column(conn, "ideas", "planned_at", "DATETIME")
+        # 初次制定创作计划的时间：开始时间的权威来源，取消计划后重新制定也不刷新
+        _add_column(conn, "ideas", "first_produced_at", "DATETIME")
+        # 历史回填：已有制作记录的创意，取其最早的制作开始时间作为初次制定时间
+        try:
+            conn.exec_driver_sql(
+                "UPDATE ideas SET first_produced_at = ("
+                "  SELECT MIN(p.produced_at) FROM productions p"
+                "  WHERE p.idea_id = ideas.id AND p.produced_at IS NOT NULL"
+                ") WHERE first_produced_at IS NULL AND EXISTS ("
+                "  SELECT 1 FROM productions p"
+                "  WHERE p.idea_id = ideas.id AND p.produced_at IS NOT NULL"
+                ")"
+            )
+        except Exception:
+            pass
         # 创意：创作人（负责制作视频的人，与提交人 owner_id 区分）；废弃 want_ids
         _add_column(conn, "ideas", "creator_id", "INTEGER")
         # 创意：备选标记（与流程状态独立）

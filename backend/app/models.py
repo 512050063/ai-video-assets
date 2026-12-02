@@ -319,6 +319,9 @@ class Idea(Base):
     # 创作安排：优先级（1 高 / 2 中 / 3 低）与排期日期，由状态弹窗统一设置
     priority = Column(Integer, default=2)
     planned_at = Column(DateTime, nullable=True)
+    # 初次制定创作计划的时间：视频创作「开始时间」的权威来源。
+    # 修改计划、取消后重新制定都沿用此值，保证开始时间始终是第一次保存计划的时刻。
+    first_produced_at = Column(DateTime, nullable=True)
     remark = Column(Text, default="")
     created_at = Column(DateTime, default=datetime.now)
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)

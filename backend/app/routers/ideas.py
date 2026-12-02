@@ -112,6 +112,7 @@ def _to_detail(
         published_at=idea.published_at,
         priority=idea.priority or 2,
         planned_at=idea.planned_at,
+        first_produced_at=idea.first_produced_at,
         created_at=idea.created_at,
         updated_at=idea.updated_at,
     )
@@ -664,17 +665,24 @@ IDEA_STATUS_DIRECT = ("未使用", "已排期")
 def _ensure_production(idea: Idea, user: User, db: Session):
     """进入「制作中」时幂等生成一条制作记录。
 
-    produced_at 取当前时间；planned_at 是发布日期，不能当作制作开始时间。
+    开始时间以 idea.first_produced_at（初次制定计划的时间）为唯一来源：
+    - 初次制定：记录当前时刻；
+    - 修改计划、取消计划后重新制定：沿用初次值，绝不刷新。
+    planned_at 是发布日期，与制作开始时间无关。
     """
+    first_at = idea.first_produced_at
+    if first_at is None:
+        first_at = datetime.now()
+        idea.first_produced_at = first_at
     existing = (
         db.query(Production)
         .filter(Production.idea_id == idea.id, Production.is_deleted.is_(False))
         .first()
     )
     if existing:
-        # 已存在时只补开始时间，不覆盖已有进度（发布日期与制作开始无关）
+        # 已存在时只补空缺，不覆盖已有开始时间与进度
         if existing.produced_at is None:
-            existing.produced_at = datetime.now()
+            existing.produced_at = first_at
         return existing
     production = Production(
         title=idea.title or "",
@@ -684,7 +692,7 @@ def _ensure_production(idea: Idea, user: User, db: Session):
         idea_id=idea.id,
         category_id=idea.category_id,
         status="制作中",
-        produced_at=datetime.now(),
+        produced_at=first_at,
         created_at=datetime.now(),
         updated_at=datetime.now(),
         owner_id=idea.creator_id or user.id,
@@ -875,6 +883,7 @@ def cancel_plan(
 
     前端已在取消前调用 /cancel-plan-check：制作记录填写了资产/平台/提示词等数据时
     仅做二次确认，确认后一并清理制作记录及其关联数据；未填写则直接回退。
+    保留 first_produced_at（初次制定计划的时间），重新制定计划时开始时间仍取初次值。
     """
     idea = db.query(Idea).get(idea_id)
     if not idea:
