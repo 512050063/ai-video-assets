@@ -757,6 +757,8 @@ def match_options(
 
     q = db.query(Production).options(joinedload(Production.owner), joinedload(Production.category))
     q = scope_filter(q, Production, user, scope)
+    # 软删除的制作记录不再作为候选（否则已删除记录仍会出现在关联弹窗）
+    q = q.filter(Production.is_deleted.is_(False))
     q = q.filter(Production.status == "待发布")
     if linked_ids:
         q = q.filter(~Production.id.in_(linked_ids))
@@ -794,7 +796,7 @@ def match_import(
     if not row:
         raise HTTPException(status_code=404, detail="待匹配作品不存在")
     production = db.query(Production).get(data.production_id)
-    if not production:
+    if not production or production.is_deleted:
         raise HTTPException(status_code=404, detail="创作记录不存在")
     ensure_owner(production, user, "关联抖音作品")
 
